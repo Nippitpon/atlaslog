@@ -11,6 +11,9 @@ import { DateField } from '../../components/DateField.js'
 import { MetricChart } from '../../components/charts/MetricChart.js'
 import { buildNormalizedSeries, measureDef, fatMassKg, fatPctFromKg } from '../../lib/bodyMetrics.js'
 import { formatNum2 } from '../../lib/utils.js'
+import { useAchievements } from '../../hooks/useAchievements.js'
+import { ExpPillars } from '../achievements/ExpPillars.js'
+import { TierRoadmap } from '../achievements/TierRoadmap.js'
 import { validateUsername, normalizeUsername } from '../../lib/username.js'
 import { isPushSupported, isIosNeedsInstall, getPermission, isSubscribed, subscribeToPush, unsubscribeFromPush } from '../../lib/pushApi.js'
 
@@ -27,6 +30,7 @@ export function ProfilePage() {
   const [usernameError, setUsernameError] = useState<string | null>(null)
   const [usernameBusy, setUsernameBusy] = useState(false)
   const displayName = username ?? user?.email ?? 'Athlete'
+  const { exp } = useAchievements()
 
   const openUsername = () => {
     setUsernameDraft(username ?? '')
@@ -154,7 +158,14 @@ export function ProfilePage() {
           {/* Avatar card */}
           <div style={{ padding: '0 20px 20px' }}>
             <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-              <div className="avatar">{displayName[0]?.toUpperCase() ?? 'A'}</div>
+              <div style={{ position: 'relative', flexShrink: 0 }}>
+                <div className="avatar" style={{ border: '2px solid #ff2d55' }}>{displayName[0]?.toUpperCase() ?? 'A'}</div>
+                <span className="t-mono tnum" style={{
+                  position: 'absolute', left: '50%', bottom: -8, transform: 'translateX(-50%)', whiteSpace: 'nowrap',
+                  background: 'var(--accent-grad, var(--accent))', color: '#fff', fontSize: 10, fontWeight: 700,
+                  padding: '2px 7px', borderRadius: 999,
+                }}>Lv. {exp.level}</span>
+              </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 18, letterSpacing: '-0.02em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {displayName}
@@ -218,6 +229,21 @@ export function ProfilePage() {
               </button>
             </div>
           )}
+
+          {/* Level: where the EXP came from + tier roadmap */}
+          <div style={{ padding: '0 20px 20px' }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 10 }}>
+              <div className="t-eyebrow">EXP · {exp.tier.toUpperCase()}</div>
+              <button onClick={() => navigate('/achievements')}
+                style={{ all: 'unset', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--accent)' }}>
+                ACHIEVEMENTS →
+              </button>
+            </div>
+            <ExpPillars exp={exp} />
+            <div style={{ marginTop: 8 }}>
+              <TierRoadmap level={exp.level} />
+            </div>
+          </div>
 
           {/* Lifetime stats */}
           <div style={{ padding: '0 20px 20px' }}>

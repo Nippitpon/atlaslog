@@ -18,6 +18,7 @@ import { AdminPage } from './features/admin/AdminPage.js'
 import { CoachPage } from './features/coach/CoachPage.js'
 import { AthleteDetailPage } from './features/coach/AthleteDetailPage.js'
 import { AuthPage } from './features/auth/AuthPage.js'
+import { AchievementsPage } from './features/achievements/AchievementsPage.js'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <AuthPage /> },
@@ -40,6 +41,7 @@ export const router = createBrowserRouter([
       { path: 'profile',                                     element: <ProfilePage /> },
       { path: 'one-rm',                                      element: <OneRMPage /> },
       { path: 'body',                                        element: <BodyPage /> },
+      { path: 'achievements',                                element: <AchievementsPage /> },
       { path: 'admin',                                       element: <AdminPage /> },
       { path: 'coach',                                       element: <CoachPage /> },
       { path: 'coach/:athleteId',                            element: <AthleteDetailPage /> },

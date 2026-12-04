@@ -111,3 +111,15 @@ export const IconScale = (p: IconProps) => <Icon {...p} d={<>
   <circle cx="12" cy="14" r="3"/>
   <path d="M12 14l1.5-2"/>
 </>} />
+export const IconTrophy = (p: IconProps) => <Icon {...p} d={<>
+  <path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/>
+  <path d="M8 6H5a3 3 0 0 0 3 4"/>
+  <path d="M16 6h3a3 3 0 0 1-3 4"/>
+  <path d="M12 13v4"/>
+  <path d="M8 20h8"/>
+</>} />
+export const IconFlame = (p: IconProps) => <Icon {...p} d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-3.5 2-5 1 1.5 1.5 2 2.5 2C11.5 8 11 5.5 12 3z" />
+export const IconLock = (p: IconProps) => <Icon {...p} d={<>
+  <rect x="5" y="11" width="14" height="10" rx="2"/>
+  <path d="M8 11V8a4 4 0 0 1 8 0v3"/>
+</>} />

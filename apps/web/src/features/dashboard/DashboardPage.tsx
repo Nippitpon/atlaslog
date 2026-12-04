@@ -16,6 +16,8 @@ import { pickHomeProgram, pickActiveWeek, sortDaysByWeekday, dayRef as buildDayR
 import { IconDumbbell, IconSearch, IconCheck, IconBell, IconRun, IconUsers, IconX, IconPlay, IconTrendingUp } from '../../components/icons/index.js'
 import { OneRMSparkline } from '../../components/charts/OneRMSparkline.js'
 import { buildLiftSeries } from '../../lib/oneRM.js'
+import { useAchievements } from '../../hooks/useAchievements.js'
+import { LevelHeroCard } from '../achievements/LevelHeroCard.js'
 
 // Indexed by Date.getDay() (0 = Sunday)
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
@@ -62,7 +64,9 @@ export function DashboardPage() {
   const { history, personalOneRMs, bodyMetrics, runs, oneRMHistory } = useAppStore()
   const startWorkout = useStartWorkout()
   const { configs, getDayStatus, getDayLayout, customPrograms, progress, programMeta, setProgramPaused } = useProgramStore()
-  const { notifications, refreshNotifications } = useAuthStore()
+  const { notifications, refreshNotifications, username, user } = useAuthStore()
+  const heroName = username ?? user?.email ?? 'Athlete'
+  const { exp } = useAchievements()
 
   const [showNotifs, setShowNotifs] = useState(false)
   const unread = useMemo(() => notifications.filter(n => !n.readAt), [notifications])
@@ -231,6 +235,10 @@ export function DashboardPage() {
 
       <div className="r-cols">
         <div>
+          <div style={{ padding: '0 20px 16px' }}>
+            <LevelHeroCard exp={exp} name={heroName} onOpen={() => navigate('/achievements')} />
+          </div>
+
           {/* Today's training reminder */}
           {todayReminder && (() => {
             const { day, exercises, program, currentWeek } = todayReminder

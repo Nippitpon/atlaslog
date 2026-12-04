@@ -22,6 +22,10 @@ interface AuthStore {
   profileLoaded: boolean
   notifications: AppNotification[]
   initialized: boolean
+  // Id of the user whose cloud data has finished loading. Achievement toasts
+  // wait for it: before the load, local stores can be empty or another
+  // account's, and diffing against them would announce everything as new.
+  dataLoadedFor: string | null
   init: () => void
   signIn: (identifier: string, password: string) => Promise<string | null>
   signUp: (email: string, username: string, password: string) => Promise<string | null>
@@ -200,11 +204,12 @@ async function loadUserData(userId: string) {
       }))
     )
   }
+  useAuthStore.setState({ dataLoadedFor: userId })
 }
 
 const SIGNED_OUT_STATE = {
   user: null, isAdmin: false, isCoach: false, username: null,
-  mustChangePassword: false, profileLoaded: false, notifications: [],
+  mustChangePassword: false, profileLoaded: false, notifications: [], dataLoadedFor: null,
 } as const
 
 export const useAuthStore = create<AuthStore>()((set) => {
@@ -230,6 +235,7 @@ export const useAuthStore = create<AuthStore>()((set) => {
   profileLoaded: false,
   notifications: [],
   initialized: false,
+  dataLoadedFor: null,
 
   init: () => {
     supabase.auth.getSession().then(({ data }: { data: { session: Session | null } }) => {

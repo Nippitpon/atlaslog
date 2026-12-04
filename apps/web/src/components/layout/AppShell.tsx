@@ -9,6 +9,7 @@ import { PROGRAMS } from '../../lib/data.js'
 import { IconX, IconChevronRight } from '../icons/index.js'
 import { isSupabaseConfigured } from '../../lib/supabase.js'
 import { ForceChangePasswordPage } from '../../features/auth/ForceChangePasswordPage.js'
+import { AchievementToaster } from '../../features/achievements/AchievementToaster.js'
 
 export function AppShell() {
   const navigate = useNavigate()
@@ -77,6 +78,7 @@ export function AppShell() {
 
       {showResumeBar && <ResumeBar workout={workout} onOpen={() => navigate('/workout')} />}
       {!isLogger && <BottomNav />}
+      {!isLogger && <AchievementToaster />}
 
       {showPicker && (
         <div className="sheet-backdrop" onClick={() => setShowPicker(false)}>
