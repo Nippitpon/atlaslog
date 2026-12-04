@@ -304,8 +304,8 @@ export interface WeekSummary extends MonthSummary {
   prCount: number
   // Heaviest completed set per main lift (reps ignored); null = lift not trained.
   topSets: Record<OneRMLift, number | null>
-  // Sum of the three, only when all three were trained — a partial sum would
-  // read as a collapse in strength rather than a lift that wasn't done.
+  // Sum of the lifts trained that week (one, two or all three); null = none.
+  // The per-lift line beside it shows which ones the sum covers.
   topSetTotal: number | null
   isCurrent: boolean
   isFuture: boolean
@@ -329,8 +329,8 @@ export function weekTopSets(
       }
     }
   }
-  const { squat, bench, deadlift } = topSets
-  const topSetTotal = squat != null && bench != null && deadlift != null ? squat + bench + deadlift : null
+  const trainedTops = Object.values(topSets).filter((v): v is number => v != null)
+  const topSetTotal = trainedTops.length ? trainedTops.reduce((a, b) => a + b, 0) : null
   return { topSets, topSetTotal }
 }
 

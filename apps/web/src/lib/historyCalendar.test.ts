@@ -545,11 +545,18 @@ describe('weekTopSets', () => {
     expect(topSetTotal).toBe(445)
   })
 
-  it('gives no total when a lift was not trained that week', () => {
-    const trained = buildTrainedMap([lifted(isoAt(2026, 9, 7), [['squat', 150, 3], ['bench', 100, 5]])], [])
-    const { topSets, topSetTotal } = weekTopSets(week, trained)
-    expect(topSets.deadlift).toBeNull()
-    expect(topSetTotal).toBeNull()
+  it('sums only the lifts trained that week', () => {
+    const two = buildTrainedMap([lifted(isoAt(2026, 9, 7), [['squat', 150, 3], ['bench', 100, 5]])], [])
+    expect(weekTopSets(week, two)).toEqual({
+      topSets: { squat: 150, bench: 100, deadlift: null }, topSetTotal: 250,
+    })
+    const one = buildTrainedMap([lifted(isoAt(2026, 9, 8), [['deadlift', 180, 3]])], [])
+    expect(weekTopSets(week, one).topSetTotal).toBe(180)
+  })
+
+  it('has no total when no main lift was trained', () => {
+    const trained = buildTrainedMap([lifted(isoAt(2026, 9, 7), [['row', 80, 8]])], [])
+    expect(weekTopSets(week, trained).topSetTotal).toBeNull()
   })
 
   it('ignores sessions outside the week', () => {
