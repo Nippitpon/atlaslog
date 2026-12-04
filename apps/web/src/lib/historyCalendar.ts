@@ -1,10 +1,11 @@
 import type {
-  DayStatus, ProgramConfig, ProgramProgressState, RunEntry, Session,
+  DayStatus, OneRMLift, ProgramConfig, ProgramProgressState, RunEntry, Session,
   StructuredDay, StructuredProgram, StructuredWeek,
 } from '@atlaslog/shared'
 import { dateFromYMD, ymdLocal, ymdOfISO } from './utils.js'
 import { DAY_STATUS_STYLE, dayDate, dayRef, isSettled, startOfTrainingWeek } from './programStatus.js'
 import type { LiftPR } from './sessionStats.js'
+import { SBD_IDS } from './rpeTable.js'
 
 // One dot per calendar day. Ordered by the precedence dotFor() applies: actual
 // training beats anything the plan says, because History answers "what happened".
@@ -301,8 +302,36 @@ export interface WeekSummary extends MonthSummary {
   // Scheduled days not reached yet (after today) — what a future week shows.
   plannedAhead: number
   prCount: number
+  // Heaviest completed set per main lift (reps ignored); null = lift not trained.
+  topSets: Record<OneRMLift, number | null>
+  // Sum of the three, only when all three were trained — a partial sum would
+  // read as a collapse in strength rather than a lift that wasn't done.
+  topSetTotal: number | null
   isCurrent: boolean
   isFuture: boolean
+}
+
+export function weekTopSets(
+  days: string[],
+  trained: TrainedMap,
+): { topSets: Record<OneRMLift, number | null>; topSetTotal: number | null } {
+  const topSets: Record<OneRMLift, number | null> = { squat: null, bench: null, deadlift: null }
+  for (const ymd of days) {
+    for (const e of trained.get(ymd) ?? []) {
+      if (e.kind !== 'session') continue
+      for (const ex of e.session.exercises ?? []) {
+        const lift = SBD_IDS[ex.exerciseId]
+        if (!lift) continue
+        for (const st of ex.sets) {
+          if (!st.done || !(st.w > 0) || !(st.r > 0)) continue
+          if (topSets[lift] == null || st.w > topSets[lift]!) topSets[lift] = st.w
+        }
+      }
+    }
+  }
+  const { squat, bench, deadlift } = topSets
+  const topSetTotal = squat != null && bench != null && deadlift != null ? squat + bench + deadlift : null
+  return { topSets, topSetTotal }
 }
 
 // One summary per calendar row. A row that straddles two months is counted over
@@ -336,6 +365,7 @@ export function monthWeeks(
     }
     weeks.push({
       ...summarizeDays(days, schedule, trained, todayYmd),
+      ...weekTopSets(days, trained),
       startYmd, endYmd, plannedAhead, prCount,
       isCurrent: startYmd <= todayYmd && todayYmd <= endYmd,
       isFuture: startYmd > todayYmd,

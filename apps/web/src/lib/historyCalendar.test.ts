@@ -5,7 +5,7 @@ import type {
 import {
   buildScheduleMap, buildTrainedMap, dotFor, monthGrid, monthLabel, monthSummary,
   dataBounds, dayCell, dayVolume, heatBackground, monthMaxVolume, monthWeeks, shiftMonth,
-  weekRangeLabel, weekStreak,
+  weekRangeLabel, weekStreak, weekTopSets,
 } from './historyCalendar.js'
 import { ymdOfISO } from './utils.js'
 
@@ -521,5 +521,39 @@ describe('weekRangeLabel', () => {
   it('names the month once inside a month, both when crossing', () => {
     expect(weekRangeLabel('2026-12-07', '2026-12-13')).toBe('7–13 DEC')
     expect(weekRangeLabel('2026-11-30', '2026-12-06')).toBe('30 NOV – 6 DEC')
+  })
+})
+
+describe('weekTopSets', () => {
+  const lifted = (date: string, rows: [string, number, number, boolean?][]): Session => ({
+    ...session(date),
+    id: `t-${date}`,
+    exercises: rows.map(([exerciseId, w, r, done = true]) => ({
+      exerciseId, name: exerciseId, sets: [{ w, r, done }],
+    })) as Session['exercises'],
+  })
+  const week = ['2026-09-07', '2026-09-08', '2026-09-09', '2026-09-10', '2026-09-11', '2026-09-12', '2026-09-13']
+
+  it('takes the heaviest done set per lift, ignoring reps, and sums the three', () => {
+    const trained = buildTrainedMap([
+      lifted(isoAt(2026, 9, 7), [['squat', 140, 5], ['squat', 150, 3], ['bench', 100, 5]]),
+      lifted(isoAt(2026, 9, 9), [['bench', 105, 1], ['deadlift', 190, 1], ['squat', 200, 1, false]]),
+      lifted(isoAt(2026, 9, 11), [['row', 300, 5]]),
+    ], [])
+    const { topSets, topSetTotal } = weekTopSets(week, trained)
+    expect(topSets).toEqual({ squat: 150, bench: 105, deadlift: 190 })
+    expect(topSetTotal).toBe(445)
+  })
+
+  it('gives no total when a lift was not trained that week', () => {
+    const trained = buildTrainedMap([lifted(isoAt(2026, 9, 7), [['squat', 150, 3], ['bench', 100, 5]])], [])
+    const { topSets, topSetTotal } = weekTopSets(week, trained)
+    expect(topSets.deadlift).toBeNull()
+    expect(topSetTotal).toBeNull()
+  })
+
+  it('ignores sessions outside the week', () => {
+    const trained = buildTrainedMap([lifted(isoAt(2026, 9, 14), [['squat', 150, 3]])], [])
+    expect(weekTopSets(week, trained).topSets.squat).toBeNull()
   })
 })

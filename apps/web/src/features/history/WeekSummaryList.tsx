@@ -7,6 +7,7 @@ function WeekCard({ w }: { w: WeekSummary }) {
   const hasPlan = w.dueDays > 0
   const complete = hasPlan && w.doneDays === w.dueDays && w.missedDays === 0
   const empty = !hasPlan && !w.plannedAhead && !w.trainedDays
+  const hasTopSet = Object.values(w.topSets).some(v => v != null)
 
   const activity: string[] = []
   if (w.sessionCount) activity.push(`${w.sessionCount} session${w.sessionCount > 1 ? 's' : ''}`)
@@ -66,11 +67,34 @@ function WeekCard({ w }: { w: WeekSummary }) {
               )}
             </div>
           )}
+
+          {hasTopSet && (
+            <div style={{
+              borderTop: '1px solid var(--border)', marginTop: 10, paddingTop: 10,
+              display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8,
+            }}>
+              <div>
+                <div className="t-mono" style={{ fontSize: 9, color: 'var(--muted)' }}>TOP SET TOTAL</div>
+                <div className="t-mono tnum" style={{ fontSize: 11, color: 'var(--text-2)', marginTop: 4 }}>
+                  {TOP_SET_LIFTS.map(([lift, letter], i) => (
+                    <span key={lift}>
+                      {i > 0 && ' · '}{letter} {w.topSets[lift] != null ? formatNum2(w.topSets[lift]!) : '—'}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div className="t-display tnum" style={{ fontSize: 18, lineHeight: 1, color: 'var(--text)' }}>
+                {w.topSetTotal != null ? `${formatNum2(w.topSetTotal)} kg` : '—'}
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>
   )
 }
+
+const TOP_SET_LIFTS = [['squat', 'S'], ['bench', 'B'], ['deadlift', 'D']] as const
 
 // One card for one week, picked from a row of pills — a card per calendar row
 // was too busy. Opens on the current week when it is in view, else the first.
