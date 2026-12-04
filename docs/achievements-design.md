@@ -1,6 +1,6 @@
 # Achievements, Milestones & EXP — Design (draft)
 
-> สถานะ: **ออกแบบ ยังไม่ลงมือ** · ต่อยอดจาก `log.md` รอบ 75 (Gamification PLANNED) + `DESIGN.md` §6 (Athlete Tier, 4 EXP Pillars, Tier Roadmap)
+> สถานะ: **ออกแบบเสร็จ — ตัดสินใจครบทุกข้อใน §10 แล้ว (2026-12-04) · ยังไม่ลงมือ** · ต่อยอดจาก `log.md` รอบ 75 (Gamification PLANNED) + `DESIGN.md` §6 (Athlete Tier, 4 EXP Pillars, Tier Roadmap)
 > ตัวเลขทั้งหมดเป็นค่าตั้งต้น ปรับได้ — ค่าที่ต้องยืนยันก่อนลงมืออยู่ท้ายไฟล์
 
 ## 1. หลักการ
@@ -58,7 +58,7 @@
 | Platinum | crimson glow `#ff2d55` | 1,000 |
 | Special (ครั้งเดียว) | crimson | 300 |
 
-Achievement แบบขั้นบันได (ladder) ใช้ id รูปแบบ `<หมวด>.<ชื่อ>.<ขั้น>` เช่น `fit.sessions.50` — ปลดทีละขั้น แต่ละขั้นได้ EXP ของระดับนั้น
+Achievement แบบขั้นบันได (ladder) ใช้ id รูปแบบ `<หมวด>.<ชื่อ>.<ระดับ>` เช่น `fit.sessions.silver` (ระดับ ไม่ใช่ตัวเลขเกณฑ์ — ดู §9) — ปลดทีละขั้น แต่ละขั้นได้ EXP ของระดับนั้น
 
 ## 3. หมวด 1 — Fitness Tracking (คนทั่วไป)
 
@@ -181,13 +181,19 @@ EXP มาจาก 2 ทาง: **(ก) ทุกการซ้อม** (ไ�
 - Store: `programCompletions` + `recordCompletion()` ใน `useProgramStore` (เรียกจาก `setDayStatus` + backfill ตอน hydrate) · sync ผ่าน `syncProgramState` / hydrate ใน `useAuthStore`
 - Supabase migration: `alter table program_state add column program_completions jsonb not null default '[]'`
 - Types ใหม่ (`AchievementDef`, `AchievementProgress`, `ExpSummary`) → `packages/shared/src/types.ts`
+- **ปรับเกณฑ์ได้ง่าย (ตัดสินใจแล้ว 2026-12-04 — คาดว่าต้องจูนหลังลองใช้):**
+  - ตัวเลขทุกตัว (เกณฑ์ขั้น · EXP ต่อระดับ · EXP sources + cap · สูตร Level · ช่วง Tier) อยู่ใน **`lib/achievementConfig.ts` ไฟล์เดียว** เรียงตามแถวของ `docs/achievements-thresholds.xlsx` · ไม่มีตัวเลขเกณฑ์กระจายในไฟล์อื่น
+  - **id ตามระดับ ไม่ใช่ตามตัวเลข** — `fit.sessions.silver` ไม่ใช่ `fit.sessions.50` (§2) → เปลี่ยนเกณฑ์แล้ว `seenAchievements` ไม่เพี้ยน ไม่เด้ง toast ซ้ำ
+  - **เทสต์อ่านเกณฑ์จาก config** ไม่ hardcode ตัวเลข → ปรับเกณฑ์แล้วเทสต์ไม่พังทั้งชุด
+  - **ขึ้นเกณฑ์แล้วคนที่ไม่ถึงเกณฑ์ใหม่เสีย achievement / Level ลดตาม** (สอดคล้องกับ §10 ข้อ 1 · ไม่เก็บ snapshot) — ยกเว้นการปลดหมวดใน `programCompletions` ที่ไม่ถอย
+  - ไม่ทำตอนนี้: สคริปต์ xlsx → config อัตโนมัติ · หน้า admin แก้เกณฑ์โดยไม่ deploy
 - เทส: ทุก achievement มีเคส "ยังไม่ถึง / พอดีเกณฑ์ / เกิน" · cap ต่อวัน · streak ข้ามเดือน/ปี · ข้อมูลว่าง = Lv1 0 EXP · `programTags` ครบ 4 แถวของตาราง + วิ่งล้วน + ยก/วิ่งอยู่คนละสัปดาห์ (ไม่ใช่ hybrid) + ยก/วิ่งคนละวันในสัปดาห์เดียวกัน (hybrid) + weekly · Restart หรือลบโปรแกรมแล้วหมวดยังปลดอยู่ · backfill จดครั้งเดียวไม่ซ้ำ
 
 ## 10. ต้องตัดสินใจก่อนลงมือ
 
 1. ✅ **ลบข้อมูลแล้ว EXP/Level ลดตาม (ตัดสินใจแล้ว 2026-11-13)** — derive ล้วน ไม่เก็บ snapshot · ข้อมูลที่ลบได้จริงตอนนี้: run (หน้า Runs), 1RM entry, น้ำหนักตัว — session ยกน้ำหนักยังไม่มีปุ่มลบ · ข้อยกเว้นเดียว: การปลดหมวดจาก `programCompletions` (§1.1) ไม่ถอย
 2. ✅ **นับข้อมูลย้อนหลังทั้งหมด (ตัดสินใจแล้ว 2026-11-13)** — วันเปิดฟีเจอร์ผู้ใช้เก่าได้ Level ตามประวัติจริงทันที · ครั้งแรกแสดงหน้าสรุปเดียว ("ประวัติของคุณได้ Lv X · ปลดล็อกแล้ว N achievements") ไม่เด้ง toast ทีละอัน
-3. **Relative Strength / Strong & Fast** ต้องมีน้ำหนักตัว — ถ้าไม่เคยชั่ง แสดงเป็น "ล็อก · ชั่งน้ำหนักใน Profile เพื่อปลดล็อก"
-4. ⏸ **ตัวเลขเกณฑ์** (plate club, pace, ระยะ, EXP ต่อการกระทำ) — ค้างไว้ก่อน · ใช้ค่าตั้งต้นในไฟล์นี้ รวมไว้ที่เดียวให้ปรับง่าย
-5. ⏸ **Coach เห็น Level ของนักกีฬาไหม** — ค้างไว้ก่อน · ข้อมูลอยู่แล้ว (coach อ่าน sessions ได้) แต่ต้องตัดสินใจเรื่อง UI/ความเป็นส่วนตัว
+3. ✅ **Relative Strength / Strong & Fast ต้องมีน้ำหนักตัว (ตัดสินใจแล้ว 2026-12-04)** — ถ้าไม่เคยชั่ง แสดงเป็น "ล็อก · ชั่งน้ำหนักใน Profile เพื่อปลดล็อก" (ไม่ซ่อน)
+4. ✅ **ตัวเลขเกณฑ์ (ตัดสินใจแล้ว 2026-12-04)** — ใช้ค่าตั้งต้นในไฟล์นี้ (= คอลัมน์ "ปัจจุบัน" ใน `docs/achievements-thresholds.xlsx`) ไปก่อน · รวมไว้ที่เดียวในโค้ดให้ปรับง่าย — EXP ไม่ได้เก็บ เปลี่ยนเกณฑ์แล้วคำนวณใหม่เอง · **Plate Club / The Total ใช้เกณฑ์เดียว ไม่แยกชาย/หญิง** (แอปไม่มีข้อมูลเพศ · Relative Strength ช่วยเรื่องตัวใหญ่/เล็กอยู่แล้ว)
+5. ✅ **Coach เห็นทั้งหมด (ตัดสินใจแล้ว 2026-12-04)** — Level + Tier + รายการ achievement ที่ปลดแล้ว ในหน้านักกีฬา (`AthleteDetailPage`) · ไม่มีสวิตช์ซ่อน · ⚠️ ต้องเช็คตอนทำ: coach อ่าน `program_state.program_completions` ของนักกีฬาได้ไหม (RLS) — ไม่งั้นหมวด PL/Hybrid ฝั่ง coach จะขึ้นล็อกทั้งที่นักกีฬาปลดแล้ว
 6. ✅ **เงื่อนไขปลดล็อกหมวด (ตัดสินใจแล้ว 2026-11-13)** — PL/Hybrid ต้องจบโปรแกรมชนิดนั้น 1 โปรแกรม · "จบ" ใช้ `isProgramComplete` เดิม (skip นับ) · ปลดแล้วได้ achievement ย้อนหลังทั้งหมด · ถ้าภายหลังพบคนกด skip ทั้งโปรแกรมเพื่อปลดล็อก → เพิ่มเกณฑ์ done ≥ X% ที่ `programKind.ts` จุดเดียว
