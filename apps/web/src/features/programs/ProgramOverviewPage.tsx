@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ProgramTagPills } from '../../components/ProgramTagPills.js'
 import { useParams, useNavigate } from 'react-router-dom'
 import type { StructuredProgram } from '@atlaslog/shared'
 import { STRUCTURED_PROGRAMS } from '../../lib/twelveWeekProgram.js'
@@ -110,6 +111,7 @@ export function ProgramOverviewPage() {
           ).map(tag => (
             <span key={tag} className="pill" style={{ fontSize: 10 }}>{tag}</span>
           ))}
+          <ProgramTagPills program={program} fontSize={10} />
         </div>
       </div>
 

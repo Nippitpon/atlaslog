@@ -266,6 +266,19 @@ export interface ProgramStateSnapshot {
   bio?: UserBio
   personalOneRMs?: ProgramOneRMs
   programMeta?: ProgramMetaState
+  programCompletions?: ProgramCompletion[]
+}
+
+// One finished run of a program, recorded for good. Restart and delete wipe
+// progress[programId], so "has this user ever completed a powerlifting program"
+// can't be re-derived from progress — this append-only log is what unlocks the
+// achievement categories (docs/achievements-design.md §1.1). `kinds` is frozen
+// at completion time: editing the program later doesn't rewrite history.
+export interface ProgramCompletion {
+  programId: string
+  name: string
+  kinds: ('pl' | 'hybrid')[]
+  completedAt: number
 }
 
 // ─── Phase 4 — Social (Coach-Athlete / Sharing / Notifications) ────────────────

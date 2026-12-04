@@ -459,6 +459,20 @@ select tgname from pg_trigger where tgname = 'on_auth_user_created';            
 > ⚠️ **เกต "บังคับเปลี่ยนรหัส" เป็นเกตฝั่ง client** — RLS บังคับไม่ได้ ผู้ใช้เรียก
 > `clear_must_change_password()` เองโดยไม่เปลี่ยนรหัสได้ (กระทบแค่บัญชีตัวเอง)
 
+## 2m. Program completions — ปลดล็อกหมวด Achievements (รอบ 85) (2026-12-04)
+
+> บันทึกการ "จบโปรแกรม" แบบถาวร (append-only) ไว้ปลดหมวด Powerlifting / Hybrid ของ Achievements
+> ใช้ `program_state.progress` แทนไม่ได้ เพราะ Restart / ลบโปรแกรมล้าง progress ทิ้ง
+> ⚠️ **รันก่อน deploy โค้ดรอบ 85** — แอปส่ง `program_completions` ไปกับ upsert ของ `program_state` ทุกครั้ง
+> ถ้ายังไม่มีคอลัมน์ upsert จะ error → sync ของ program state (progress/config/bio/1RM) พังทั้งแถว
+
+```sql
+alter table public.program_state
+  add column if not exists program_completions jsonb not null default '[]';
+```
+
+- RLS เดิมครอบแล้ว: เจ้าของ `for all` · โค้ช `coach reads athlete program state` (select ทั้งแถว) → ไม่ต้องเพิ่ม policy
+
 ## 3. Get API Keys
 
 ไปที่ **Settings → API**:

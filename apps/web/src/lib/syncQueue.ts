@@ -92,6 +92,7 @@ async function runOp(op: SyncOp, userId: string): Promise<void> {
       program_meta: op.payload.programMeta ?? {},
       bio: op.payload.bio ?? {},
       personal_one_rms: op.payload.personalOneRMs ?? null,
+      program_completions: op.payload.programCompletions ?? [],
       updated_at: new Date().toISOString(),
     })
     if (error) throw error

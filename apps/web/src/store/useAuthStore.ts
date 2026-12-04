@@ -125,6 +125,7 @@ async function loadUserData(userId: string) {
       configs: s.configs ?? {},
       customAccessories: s.custom_accessories ?? {},
       programMeta: s.program_meta ?? {},
+      programCompletions: s.program_completions ?? [],
     })
     if (s.bio) useAppStore.setState({ bio: s.bio })
     if (s.personal_one_rms) useAppStore.setState({ personalOneRMs: s.personal_one_rms })

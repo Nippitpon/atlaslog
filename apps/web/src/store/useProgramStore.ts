@@ -1,8 +1,9 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { DayStatus, ProgramProgressState, ProgramConfig, ProgramMeta, ProgramMetaState, StructuredExercise, StructuredProgram, ProgramStateSnapshot } from '@atlaslog/shared'
+import type { DayStatus, ProgramCompletion, ProgramProgressState, ProgramConfig, ProgramMeta, ProgramMetaState, StructuredExercise, StructuredProgram, ProgramStateSnapshot } from '@atlaslog/shared'
 import { syncProgramUpsert, syncProgramDelete, syncProgramState } from '../lib/syncQueue.js'
-import { resolveDayRef } from '../lib/programStatus.js'
+import { isProgramComplete, resolveDayRef } from '../lib/programStatus.js'
+import { makeCompletion, missingCompletions } from '../lib/programKind.js'
 import { resolveDayExercises } from '../lib/dayLayout.js'
 import { programEndDate } from '../lib/utils.js'
 import { STRUCTURED_PROGRAMS } from '../lib/twelveWeekProgram.js'
@@ -26,6 +27,8 @@ interface ProgramStore {
   customAccessories: CustomAccessories
   customPrograms: StructuredProgram[]
   programMeta: ProgramMetaState
+  // Append-only; never cleared by restart/delete (see ProgramCompletion).
+  programCompletions: ProgramCompletion[]
 
   getDayStatus: (programId: string, weekId: string, dayId: string) => DayStatus
   setDayStatus: (programId: string, weekId: string, dayId: string, status: DayStatus) => void
@@ -51,6 +54,19 @@ interface ProgramStore {
   clearCustomPrograms: () => void
   setProgramState: (snapshot: ProgramStateSnapshot) => void
   syncSettings: () => void
+  backfillCompletions: () => void
+}
+
+function findProgram(programId: string, customPrograms: StructuredProgram[]): StructuredProgram | undefined {
+  return STRUCTURED_PROGRAMS.find(p => p.id === programId) ?? customPrograms.find(p => p.id === programId)
+}
+
+const completionKey = (c: ProgramCompletion) => `${c.programId}@${c.completedAt}`
+
+export function mergeCompletions(a: ProgramCompletion[], b: ProgramCompletion[]): ProgramCompletion[] {
+  const seen = new Set(a.map(completionKey))
+  return [...a, ...b.filter(c => !seen.has(completionKey(c)))]
+    .sort((x, y) => x.completedAt - y.completedAt)
 }
 
 function mergeMeta(current: ProgramMetaState, programId: string, patch: ProgramMeta): ProgramMetaState {
@@ -62,10 +78,10 @@ let stateSyncTimer: ReturnType<typeof setTimeout> | null = null
 function queueStateSync(get: () => ProgramStore) {
   if (stateSyncTimer) clearTimeout(stateSyncTimer)
   stateSyncTimer = setTimeout(() => {
-    const { progress, configs, customAccessories, programMeta } = get()
+    const { progress, configs, customAccessories, programMeta, programCompletions } = get()
     // User settings (bio + 1RM) live in useAppStore but share this 1-row blob.
     const { bio, personalOneRMs } = useAppStore.getState()
-    void syncProgramState({ progress, configs, customAccessories, programMeta, bio, personalOneRMs })
+    void syncProgramState({ progress, configs, customAccessories, programMeta, bio, personalOneRMs, programCompletions })
   }, 800)
 }
 
@@ -77,14 +93,15 @@ export const useProgramStore = create<ProgramStore>()(
       customAccessories: {},
       customPrograms: [],
       programMeta: {},
+      programCompletions: [],
 
       getDayStatus: (programId, weekId, dayId) => {
         return get().progress[programId]?.[weekId]?.[dayId] ?? 'not_started'
       },
 
       setDayStatus: (programId, weekId, dayId, status) => {
-        set(state => ({
-          progress: {
+        set(state => {
+          const progress = {
             ...state.progress,
             [programId]: {
               ...state.progress[programId],
@@ -93,8 +110,17 @@ export const useProgramStore = create<ProgramStore>()(
                 [dayId]: status,
               },
             },
-          },
-        }))
+          }
+          // Record the run the moment the program flips to complete. Only the
+          // false → true edge: re-ticking a day of a finished program, or undoing
+          // and redoing its last day, must not log a second completion.
+          const program = findProgram(programId, state.customPrograms)
+          const justCompleted = !!program && !program.weekly
+            && !isProgramComplete(program, state.progress) && isProgramComplete(program, progress)
+          return justCompleted
+            ? { progress, programCompletions: [...state.programCompletions, makeCompletion(program)] }
+            : { progress }
+        })
         queueStateSync(get)
       },
 
@@ -327,13 +353,31 @@ export const useProgramStore = create<ProgramStore>()(
       setCustomPrograms: (programs) => set({ customPrograms: programs }),
       clearCustomPrograms: () => set({ customPrograms: [] }),
 
-      // Load cloud snapshot on login — does NOT re-trigger sync
-      setProgramState: (snapshot) => set({
-        progress: snapshot.progress ?? {},
-        configs: snapshot.configs ?? {},
-        customAccessories: snapshot.customAccessories ?? {},
-        programMeta: snapshot.programMeta ?? {},
-      }),
+      // Load cloud snapshot on login — does NOT re-trigger sync (the backfill
+      // after it does, but only when it actually adds a row).
+      setProgramState: (snapshot) => {
+        set(state => ({
+          progress: snapshot.progress ?? {},
+          configs: snapshot.configs ?? {},
+          customAccessories: snapshot.customAccessories ?? {},
+          programMeta: snapshot.programMeta ?? {},
+          // Union, not overwrite: the log is append-only, and a completion made
+          // offline may not have reached the cloud row yet.
+          programCompletions: mergeCompletions(state.programCompletions, snapshot.programCompletions ?? []),
+        }))
+        get().backfillCompletions()
+      },
+
+      // Programs finished before completions were tracked get recorded once.
+      // Runs after the cloud load only — on local rehydrate it would upsert the
+      // whole local blob before the cloud copy arrives and could clobber it.
+      backfillCompletions: () => {
+        const { customPrograms, progress, programCompletions } = get()
+        const missing = missingCompletions([...STRUCTURED_PROGRAMS, ...customPrograms], progress, programCompletions)
+        if (!missing.length) return
+        set({ programCompletions: [...programCompletions, ...missing] })
+        queueStateSync(get)
+      },
 
       // Trigger a debounced cloud sync when user settings (bio/1RM) change
       syncSettings: () => queueStateSync(get),

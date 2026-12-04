@@ -6,6 +6,7 @@ import { useProgramStore } from '../../store/useProgramStore.js'
 import {
   getAthleteSessions, getAthletePrograms, getAthleteBodyMetrics, getAthleteState, assignProgram,
 } from '../../lib/coachApi.js'
+import { programTagText } from '../../lib/programKind.js'
 import { STRUCTURED_PROGRAMS } from '../../lib/twelveWeekProgram.js'
 import { formatDate, formatNum2 } from '../../lib/utils.js'
 import { fatMassKg } from '../../lib/bodyMetrics.js'
@@ -308,7 +309,7 @@ export function AthleteDetailPage() {
                       {p.source === 'coach' && <span className="pill" style={{ fontSize: 8, background: 'rgba(167,139,250,0.15)', borderColor: 'rgba(167,139,250,0.4)', color: '#a78bfa' }}>ASSIGNED</span>}
                     </div>
                     <div className="t-mono" style={{ fontSize: 10, color: 'var(--muted)', marginTop: 2 }}>
-                      {p.totalWeeks}W · {p.daysPerWeek} DAYS/WK · {(p.programType ?? 'powerlifting') === 'general' ? 'GENERAL' : 'POWERLIFTING'}
+                      {[`${p.totalWeeks}W`, `${p.daysPerWeek} DAYS/WK`, programTagText(p)].filter(Boolean).join(' · ')}
                     </div>
                   </div>
                 ))}
@@ -405,7 +406,7 @@ function AssignProgramSheet({ onAssign, onClose, assignedError }: {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 15 }}>{p.name}</div>
                 <div className="t-mono" style={{ fontSize: 10, color: 'var(--muted)', marginTop: 2 }}>
-                  {p.totalWeeks}W · {p.daysPerWeek} DAYS/WK · {(p.programType ?? 'powerlifting') === 'general' ? 'GENERAL' : 'POWERLIFTING'}
+                  {[`${p.totalWeeks}W`, `${p.daysPerWeek} DAYS/WK`, programTagText(p)].filter(Boolean).join(' · ')}
                 </div>
               </div>
               {pickedId === p.id && <IconCheck size={16} style={{ color: 'var(--accent)', flexShrink: 0 }} />}

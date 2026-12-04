@@ -1,4 +1,5 @@
 import { Fragment, useState, useEffect, useCallback, useMemo, type CSSProperties } from 'react'
+import { ProgramTagPills } from '../../components/ProgramTagPills.js'
 import { useNavigate } from 'react-router-dom'
 import type { Program, StructuredProgram } from '@atlaslog/shared'
 import { useAppStore } from '../../store/useAppStore.js'
@@ -229,10 +230,11 @@ export function ProgramsPage() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: 10, marginBottom: 12 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
               {[`${sp.totalWeeks}W`, `${sp.daysPerWeek} DAYS/WK`].map(tag => (
                 <span key={tag} className="pill" style={{ fontSize: 9 }}>{tag}</span>
               ))}
+              <ProgramTagPills program={sp} />
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: 600,
                 color: phaseColor, textTransform: 'uppercase', letterSpacing: '0.06em',
                 display: 'flex', alignItems: 'center' }}>
@@ -331,13 +333,14 @@ export function ProgramsPage() {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: 10, marginBottom: 12 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
                 {(sp.weekly
                   ? ['WEEKLY', `${sp.daysPerWeek} DAYS/WK`]
                   : [`${sp.totalWeeks}W`, `${sp.daysPerWeek} DAYS/WK`]
                 ).map(tag => (
                   <span key={tag} className="pill" style={{ fontSize: 9 }}>{tag}</span>
                 ))}
+                <ProgramTagPills program={sp} />
               </div>
 
               {!sp.weekly && (
