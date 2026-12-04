@@ -1,26 +1,32 @@
 # Atlaslog — Development Log
 
-> อัปเดตล่าสุด: 2026-12-04 (รอบ 84 — ✅ SHIPPED: History Calendar สรุปรายสัปดาห์ (การ์ดใบเดียว + ปุ่มเลือกสัปดาห์ + Top set total) · รอบ 83 — ✅ SHIPPED: หน้า 1RM SBD Total + Baseline + Total Log/โน้ต · รอบ 82 — ✅ SHIPPED: Body Composition ใช้ SMM / Body Fat Mass (kg) · รอบ 81 — ✅ SHIPPED: Home ข้ามโปรแกรมที่ Pause · รอบ 80 — ✅ SHIPPED: เพิ่มวันอาทิตย์ (Sun) · รอบ 79 — ✅ SHIPPED: หน้าแก้ไขโปรแกรมแบบรายสัปดาห์ · รอบ 78 — ✅ SHIPPED: แก้ Phase ถูกเขียนทับตอน Edit โปรแกรม · รอบ 77 — ✅ SHIPPED: Import Excel บันทึกเป็น Draft · รอบ 76 — ✅ SHIPPED: Responsive · รอบ 75 — PLANNED: Gamification EXP/Level/Tier)
+> อัปเดตล่าสุด: 2026-12-04 (รอบ 84 — ✅ SHIPPED: History Calendar สรุปรายสัปดาห์ + Top set total · รอบ 83 — ✅ SHIPPED: หน้า 1RM SBD Total + Baseline + Total Log/โน้ต · รอบ 82 — ✅ SHIPPED: Body Composition ใช้ SMM / Body Fat Mass (kg) · รอบ 81 — ✅ SHIPPED: Home ข้ามโปรแกรมที่ Pause · รอบ 80 — ✅ SHIPPED: เพิ่มวันอาทิตย์ (Sun) · รอบ 79 — ✅ SHIPPED: หน้าแก้ไขโปรแกรมแบบรายสัปดาห์ · รอบ 78 — ✅ SHIPPED: แก้ Phase ถูกเขียนทับตอน Edit โปรแกรม · รอบ 77 — ✅ SHIPPED: Import Excel บันทึกเป็น Draft · รอบ 76 — ✅ SHIPPED: Responsive · รอบ 75 — PLANNED: Gamification EXP/Level/Tier)
 >
 > 📘 คู่มือ Coaching: `docs/coaching-guide.md`
 
 ---
 
-## 2026-12-04 — รอบ 84 (✅ SHIPPED, deploy main `c83f2e6` `ae33e1f` `07a64ec`): History Calendar — สรุปรายสัปดาห์
+## 2026-12-04 — รอบ 84 (✅ SHIPPED, deploy main `c83f2e6` `ae33e1f` `07a64ec`): History Calendar — สรุปรายสัปดาห์ + Top set total
 
-ผู้ใช้ขอ: ให้หน้า History Calendar มีสรุปรายสัปดาห์ · เลือก layout **การ์ดรายสัปดาห์ใต้ปฏิทิน** (หนึ่งใบต่อหนึ่งแถวปฏิทิน จ.→อา.) · ข้อมูล: **ตามแผน done/due + พลาด**, **sessions / วิ่ง km / PR** (ไม่เอา volume, ไม่เอา Week N/Phase)
+ผู้ใช้ขอ: ให้หน้า History Calendar มีสรุปรายสัปดาห์ · ข้อมูลที่เลือก: **ตามแผน done/due + พลาด** และ **sessions / วิ่ง km / PR** (ไม่เอา volume, ไม่เอา Week N/Phase) · รอบแรกทำเป็นการ์ดทุกสัปดาห์ → ผู้ใช้บอกว่า**รก** → เหลือ**การ์ดใบเดียว + ปุ่มเลือกสัปดาห์** (ก่อน ship `c83f2e6`) · ต่อด้วย **TOP SET TOTAL** ของสัปดาห์ (`ae33e1f`) และแก้ให้รวมเฉพาะท่าที่เล่น (`07a64ec`)
 
-### แผน
-- `lib/historyCalendar.ts` · แยกการนับต่อวันของ `monthSummary` เป็น `summarizeDays()` ใช้ร่วม · เพิ่ม `monthWeeks()` → `WeekSummary[]` (นับครบ 7 วันแม้คร่อมเดือน, `plannedAhead`, `prCount`, `isCurrent`/`isFuture`) + `weekRangeLabel()`
-- `features/history/WeekSummaryList.tsx` (ใหม่) · การ์ด `.r-grid` · สัปดาห์นี้มีขอบ accent + ป้าย · สัปดาห์อนาคตจาง `ตามแผน N วัน` · ค่า 0 ไม่แสดง
-- `HistoryPage.tsx` · render ต่อจาก `HistoryCalendar`
-- tests `monthWeeks` ใน `historyCalendar.test.ts`
+### ทำอะไร
+- `lib/historyCalendar.ts` · แยกการนับต่อวันของ `monthSummary` เป็น `summarizeDays()` ให้สรุปเดือนกับสรุปสัปดาห์ใช้กฎ adherence ชุดเดียว (ไม่นับวันอนาคต · today นับเมื่อ settled แล้วเท่านั้น) · `monthWeeks()` → `WeekSummary[]` หนึ่งตัวต่อแถว `monthGrid` (จ.→อา.) มี `plannedAhead` / `prCount` / `isCurrent` / `isFuture` / `topSets` / `topSetTotal` · `weekRangeLabel()` → `7–13 DEC` / `30 NOV – 6 DEC`
+- `weekTopSets(days, trained)` · เซ็ตหนักสุดที่ `done` (w > 0, r > 0) ของ `squat`/`bench`/`deadlift` ตาม `SBD_IDS` **ไม่สน reps** · **ไม่กรอง `isMain`** (นับน้ำหนักที่ยกจริง) · Total = ผลรวมเฉพาะท่าที่เล่น (1 ท่าก็แสดง) · ไม่มีท่า SBD เลย → `null`
+- `features/history/WeekSummaryList.tsx` (ใหม่) · แถว pill เลือกสัปดาห์ (`26–1`, `2–8` …) 6 ปุ่มพอดี 390px (`flex: 1 1 0`) · เปิดมาที่สัปดาห์นี้ถ้าอยู่ในเดือนที่ดู ไม่งั้นสัปดาห์แรก · `HistoryPage` ใส่ `key` ตามเดือน → เปลี่ยนเดือนแล้วรีเซ็ต · การ์ด: สัปดาห์นี้ขอบ accent + ป้าย `สัปดาห์นี้` · อนาคตจาง `ตามแผน N วัน` · สัปดาห์ว่าง `—` · ค่า 0 ไม่แสดง · ส่วน `TOP SET TOTAL` ใต้เส้นคั่น: ตัวเลขรวมใหญ่ + `S 150 · B 102.5 · D —`
+- `HistoryCalendar.tsx` · `PRMark` export + รับ `inline` (legend กับการ์ดใช้ตัวเดียวกัน)
 
-### สถานะ (2026-12-04): ✅ SHIPPED `c83f2e6`
-- ทำตามแผนครบ · `PRMark` ใน `HistoryCalendar.tsx` รับ `inline` แล้ว (legend + การ์ดใช้ร่วม)
-- **แก้ตาม feedback (รก):** เปลี่ยนจากการ์ดทุกสัปดาห์ → **การ์ดใบเดียว** + แถวปุ่มเลือกสัปดาห์ (`26–1`, `2–8` …) กดแล้วการ์ดเปลี่ยนเป็นสัปดาห์นั้น · เปิดมาที่สัปดาห์นี้ (ถ้าอยู่ในเดือนที่ดู) ไม่งั้นสัปดาห์แรก · `key` ตามเดือน → เปลี่ยนเดือนแล้วรีเซ็ต · 6 ปุ่มพอดี 390px ไม่ต้องเลื่อน
-- **เพิ่ม (หลัง ship `c83f2e6`, deploy `ae33e1f`) — TOP SET TOTAL ของสัปดาห์** ผู้ใช้เลือก "Top set รวม" (เทียบกับ e1RM Total / Volume SBD แล้ว) = น้ำหนักเซ็ตหนักสุดที่ `done` ของ squat/bench/deadlift ในสัปดาห์ (ไม่สน reps) รวมกัน · `weekTopSets()` ใน `historyCalendar.ts` · ไม่กรอง `isMain` (นับน้ำหนักที่ยกจริงของท่านั้น) · ~~ขาดท่าใดท่าหนึ่ง → Total `—`~~ → **แก้ตาม feedback (`07a64ec`): รวมเฉพาะท่าที่เล่น** (1 ท่า = น้ำหนักท่านั้น, 2 ท่า = ผลรวม 2 ท่า) ท่าที่ไม่ได้เล่นโชว์ `—` ในบรรทัด `S 145 · B 100 · D —` · การ์ดแสดงส่วนนี้เฉพาะสัปดาห์ที่มีอย่างน้อย 1 ท่า · tests +3 → **303**
-- verify: `pnpm build` / lint ผ่าน · `pnpm test` = **300 tests / 17 files** · Playwright ที่ 390px และ 1280px ด้วยข้อมูลจำลองใน memory (ไม่ sync): การ์ดตรงกับแถวปฏิทิน, สัปดาห์คร่อมเดือนถูก, สัปดาห์นี้มีขอบ accent · ยังไม่ได้เห็น PR บนจอจริง (มี unit test)
+### ผลกระทบ (จัดการแล้ว)
+- สัปดาห์คร่อมเดือนนับ**ครบ 7 วันจริง** (รวมวันของเดือนข้างเคียง) → ตัวเลขสัปดาห์เดียวกันเท่ากันไม่ว่าดูจากเดือนไหน (มีเทสต์)
+- `monthSummary` refactor แล้วเทสต์เดิมผ่านทั้งหมด
+
+### verify
+`pnpm build` ผ่าน · ESLint ผ่าน · `pnpm test` = **304 tests / 17 files** (+9: `monthWeeks` 4 · `weekRangeLabel` 1 · `weekTopSets` 4) · Playwright 390px + 1280px ด้วยข้อมูลจำลองใน memory (expose store ชั่วคราวใน `main.tsx` แล้ว revert · ไม่ sync): pill เลือกสัปดาห์ทำงาน, สัปดาห์คร่อมเดือนถูก, Top set ครบ 3 ท่า (442.5) / ขาด D แสดงถูก · **ยังไม่ได้เห็นบนจอจริง:** เครื่องหมาย PR ในการ์ด (ข้อมูลจำลองไม่เกิด PR — มี unit test) และ Top set แบบ 1–2 ท่าหลังแก้ `07a64ec` (แก้แค่ logic)
+
+### ไม่ทำรอบนี้
+- Volume SBD / e1RM Total รายสัปดาห์ — อธิบายให้ผู้ใช้เทียบแล้ว ผู้ใช้เลือก Top set รวม
+- Week N / Phase ของโปรแกรมในการ์ด, volume รวมของสัปดาห์ — ผู้ใช้ไม่เลือก
+- แตะแถวปฏิทินเพื่อเลือกสัปดาห์ — ใช้ pill แทน เพราะแตะวันเปิด `DayDetailSheet` อยู่แล้ว
 
 ---
 
