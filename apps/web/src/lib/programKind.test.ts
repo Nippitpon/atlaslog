@@ -77,7 +77,7 @@ describe('missingCompletions', () => {
 
   it('records a complete program that has no row', () => {
     const rows = missingCompletions([p], done, [], 123)
-    expect(rows).toEqual([{ programId: 'p', name: 'P', kinds: ['pl'], completedAt: 123 }])
+    expect(rows).toEqual([{ programId: 'p', name: 'P', kinds: ['pl'], completedAt: 123, skipPct: 0 }])
   })
 
   it('leaves a program alone once it has any row', () => {

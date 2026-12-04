@@ -118,7 +118,7 @@ export const useProgramStore = create<ProgramStore>()(
           const justCompleted = !!program && !program.weekly
             && !isProgramComplete(program, state.progress) && isProgramComplete(program, progress)
           return justCompleted
-            ? { progress, programCompletions: [...state.programCompletions, makeCompletion(program)] }
+            ? { progress, programCompletions: [...state.programCompletions, makeCompletion(program, progress)] }
             : { progress }
         })
         queueStateSync(get)

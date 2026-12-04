@@ -37,7 +37,7 @@ describe('programCompletions', () => {
     expect(ps().programCompletions).toHaveLength(0)
     ps().setDayStatus(PROGRAM.id, 'w1', 'd2', 'skipped')
     expect(ps().programCompletions).toHaveLength(1)
-    expect(ps().programCompletions[0]).toMatchObject({ programId: PROGRAM.id, name: 'Done Me', kinds: ['pl', 'hybrid'] })
+    expect(ps().programCompletions[0]).toMatchObject({ programId: PROGRAM.id, name: 'Done Me', kinds: ['pl', 'hybrid'], skipPct: 0.5 })
   })
 
   it('does not record again when a finished program is touched', () => {

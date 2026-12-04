@@ -279,6 +279,43 @@ export interface ProgramCompletion {
   name: string
   kinds: ('pl' | 'hybrid')[]
   completedAt: number
+  // Share of the program's days that were skipped when it completed (0..1).
+  // Absent on rows backfilled from a progress that has since been restarted.
+  skipPct?: number
+}
+
+// ─── Achievements / EXP / Level (docs/achievements-design.md) ─────────────────
+
+export type AchievementCategory = 'fitness' | 'powerlifting' | 'hybrid'
+export type AchievementTier = 'bronze' | 'silver' | 'gold' | 'platinum' | 'special'
+// 'category': its category isn't unlocked yet (still measured, so it pays out
+// retroactively). 'needs-bodyweight': can't be measured without a weigh-in.
+export type AchievementLock = 'category' | 'needs-bodyweight'
+
+export interface AchievementProgress {
+  id: string                  // '<category>.<name>'
+  category: AchievementCategory
+  title: string
+  condition: string
+  unit: string
+  value: number | null        // null = not measurable yet (see lock)
+  tier: AchievementTier | null // highest step reached
+  nextTarget: number | null   // threshold of the next step; null = maxed / special
+  unlockedIds: string[]       // '<category>.<name>.<tier>' for every step reached
+  lock?: AchievementLock
+}
+
+export type ExpPillar = 'consistency' | 'volume' | 'mastery' | 'diversity'
+
+export interface ExpSummary {
+  total: number
+  trainingExp: number         // (ก) after the daily cap
+  achievementExp: number      // (ข) from steps in unlocked categories only
+  pillars: Record<ExpPillar, number>  // split of trainingExp
+  level: number
+  levelExp: number            // EXP into the current level
+  levelNeed: number           // EXP the current level needs; 0 at max level
+  tier: string                // athlete tier name, e.g. 'Iron'
 }
 
 // ─── Phase 4 — Social (Coach-Athlete / Sharing / Notifications) ────────────────

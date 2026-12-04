@@ -49,8 +49,17 @@ export function completionKinds(program: StructuredProgram): ProgramCompletion['
   return kinds
 }
 
-export function makeCompletion(program: StructuredProgram, now: number = Date.now()): ProgramCompletion {
-  return { programId: program.id, name: program.name, kinds: completionKinds(program), completedAt: now }
+export function makeCompletion(
+  program: StructuredProgram,
+  progress: ProgramProgressState,
+  now: number = Date.now(),
+): ProgramCompletion {
+  const days = program.weeks.flatMap(w => w.days.map(d => progress[program.id]?.[w.id]?.[d.id]))
+  const skipped = days.filter(s => s === 'skipped').length
+  return {
+    programId: program.id, name: program.name, kinds: completionKinds(program), completedAt: now,
+    skipPct: days.length ? skipped / days.length : 0,
+  }
 }
 
 // Programs that are complete today but have never been recorded — users who
@@ -66,5 +75,5 @@ export function missingCompletions(
   const recorded = new Set(completions.map(c => c.programId))
   return programs
     .filter(p => !p.weekly && !recorded.has(p.id) && isProgramComplete(p, progress))
-    .map(p => makeCompletion(p, now))
+    .map(p => makeCompletion(p, progress, now))
 }
