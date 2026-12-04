@@ -1,8 +1,67 @@
 # Atlaslog — Development Log
 
-> อัปเดตล่าสุด: 2026-12-04 (รอบ 84 — ✅ SHIPPED: History Calendar สรุปรายสัปดาห์ + Top set total · รอบ 83 — ✅ SHIPPED: หน้า 1RM SBD Total + Baseline + Total Log/โน้ต · รอบ 82 — ✅ SHIPPED: Body Composition ใช้ SMM / Body Fat Mass (kg) · รอบ 81 — ✅ SHIPPED: Home ข้ามโปรแกรมที่ Pause · รอบ 80 — ✅ SHIPPED: เพิ่มวันอาทิตย์ (Sun) · รอบ 79 — ✅ SHIPPED: หน้าแก้ไขโปรแกรมแบบรายสัปดาห์ · รอบ 78 — ✅ SHIPPED: แก้ Phase ถูกเขียนทับตอน Edit โปรแกรม · รอบ 77 — ✅ SHIPPED: Import Excel บันทึกเป็น Draft · รอบ 76 — ✅ SHIPPED: Responsive · รอบ 75 — PLANNED: Gamification EXP/Level/Tier)
+> อัปเดตล่าสุด: 2026-12-04 (รอบ 85–88 — PLANNED: Achievements / EXP / Level แผนลงมือ · รอบ 84 — ✅ SHIPPED: History Calendar สรุปรายสัปดาห์ + Top set total · รอบ 83 — ✅ SHIPPED: หน้า 1RM SBD Total + Baseline + Total Log/โน้ต · รอบ 82 — ✅ SHIPPED: Body Composition ใช้ SMM / Body Fat Mass (kg) · รอบ 81 — ✅ SHIPPED: Home ข้ามโปรแกรมที่ Pause · รอบ 80 — ✅ SHIPPED: เพิ่มวันอาทิตย์ (Sun) · รอบ 79 — ✅ SHIPPED: หน้าแก้ไขโปรแกรมแบบรายสัปดาห์ · รอบ 78 — ✅ SHIPPED: แก้ Phase ถูกเขียนทับตอน Edit โปรแกรม · รอบ 77 — ✅ SHIPPED: Import Excel บันทึกเป็น Draft · รอบ 76 — ✅ SHIPPED: Responsive · รอบ 75 — PLANNED: Gamification EXP/Level/Tier)
 >
 > 📘 คู่มือ Coaching: `docs/coaching-guide.md`
+
+---
+
+## 2026-12-04 — รอบ 85–88 (PLANNED, ยังไม่ลงมือ): Achievements / EXP / Level — แผนลงมือ
+
+ต่อจาก**รอบ 75** (แนวคิด) + spec เต็มใน **`docs/achievements-design.md`** (§10 ตัดสินใจครบแล้ว `eeb661f`) · แตกเป็น 4 รอบ แต่ละรอบ ship ได้เองไม่ทำแอปพัง · ลำดับ: ฐานข้อมูล/tag → engine (pure + test) → UI → coach
+
+### รอบ 85 — Program tag + `programCompletions` (ฐาน)
+- `lib/programKind.ts` (ใหม่, pure) · `programTags(program) → ('powerlifting'|'hybrid'|'fitness')[]` ตามตาราง §1.1 (`programType` + มีแถว `SBD_IDS` + มี**สัปดาห์**ที่มีทั้ง running และยก) · weekly routine → `[]`
+- badge tag แทน `GENERAL` / `POWERLIFTING` เดิม: Programs · Program Overview · หน้า Coach (+ filter ในคลังโปรแกรม ถ้าไม่บาน)
+- type `ProgramCompletion { programId, name, kinds: ('pl'|'hybrid')[], completedAt }` → `packages/shared/src/types.ts`
+- `useProgramStore` · state `programCompletions` (append-only) + `recordCompletion()` เรียกใน `setDayStatus` เมื่อ `isProgramComplete` เปลี่ยน false → true · **backfill** ตอน hydrate: โปรแกรมที่จบอยู่แล้วแต่ยังไม่มีแถว → จดให้ (ครั้งเดียว ไม่ซ้ำ) · `restartProgram` / `removeCustomProgram` **ห้าม**ลบแถว
+- sync: `syncQueue.ts` `program-state-upsert` เพิ่ม `program_completions` · hydrate ใน `useAuthStore.ts` (บรรทัด ~127 ข้าง `program_meta`)
+- **Supabase (รันเอง ไม่มากับ git push):** `alter table public.program_state add column if not exists program_completions jsonb not null default '[]';` → จดลง `SUPABASE_SETUP.md` · ⚠️ **ต้องรัน SQL ก่อน deploy** ไม่งั้น upsert มีคอลัมน์ที่ไม่มีอยู่ → sync program_state พังทั้งแถว
+- test: `programTags` ครบ 4 แถว + วิ่งล้วน + ยก/วิ่งคนละสัปดาห์ (ไม่ hybrid) + คนละวันในสัปดาห์เดียวกัน (hybrid) + weekly · Restart/ลบโปรแกรมแล้วแถวยังอยู่ · backfill ไม่ซ้ำ · จบซ้ำหลัง Restart = แถวใหม่
+
+### รอบ 86 — Engine (pure, ยังไม่มี UI)
+- `lib/achievementConfig.ts` · **ตัวเลขทุกตัวอยู่ที่นี่ที่เดียว** เรียงตามแถวใน `docs/achievements-thresholds.xlsx` (เกณฑ์ขั้น · EXP ต่อระดับ · EXP sources + cap · สูตร Level · ช่วง Tier)
+- `lib/achievements.ts` · นิยาม achievement เป็นข้อมูล (id `<หมวด>.<ชื่อ>.<ระดับ>` เช่น `fit.sessions.silver` — **ไม่ใช้ตัวเลขใน id**) + ฟังก์ชันวัดค่า · `evaluateAchievements(data) → { id, category, tier, value, nextTarget, unlocked }[]` · `unlockedCategories(completions)` · หมวดที่ล็อกยังคำนวณเบื้องหลัง (ปลดแล้วได้ย้อนหลัง)
+- `lib/exp.ts` · `computeExp(data)` = (ก) จากการซ้อม (cap ต่อ session/run/สัปดาห์ + **400/วัน**) + (ข) จาก achievement **เฉพาะหมวดที่ปลดแล้ว** · แยกยอดตาม 4 Pillars · `levelFromExp()` (`200 + 50×(L−1)`, max 99) · `tierFromLevel()`
+- input `AchievementData = { history, runs, oneRMHistory, bodyMetrics, programs, progress, completions }` — ใช้ได้ทั้งฝั่งผู้ใช้และ coach
+- reuse: `buildLiftSeries` (PR, `lib/oneRM.ts`) · `startOfTrainingWeek` / `isProgramComplete` (`lib/programStatus.ts`) · `getExercise` → muscleGroup (`lib/utils.ts`) · `latestWeightKg` (`lib/calories.ts`) · สัปดาห์ จ.→อา.
+- test **อ่านเกณฑ์จาก config** (ไม่ hardcode): ทุก achievement มีเคส ยังไม่ถึง / พอดี / เกิน · cap ต่อวัน · streak ข้ามเดือน/ปี · ข้อมูลว่าง = Lv1 0 EXP · หมวดล็อกไม่ให้ EXP (ข) · ไม่เคยชั่ง → Relative Strength / Strong & Fast `locked: 'needs-bodyweight'`
+- ship ได้ทันที (ไม่มีอะไรบนจอเปลี่ยน)
+
+### รอบ 87 — UI
+- `/achievements` (ใหม่, `router.tsx`) · 3 แท็บ Fitness / Powerlifting / Hybrid · แต่ละรายการ: ขั้นที่ได้ + progress ไปขั้นถัดไป ("Mileage 78 / 100 km") · ยังไม่ได้ = `status-locked` · แท็บหมวดที่ล็อก: แม่กุญแจ + "จบโปรแกรม Powerlifting 1 โปรแกรมเพื่อปลดล็อก" + ปุ่มไป Programs + รายการเทา/เบลอเป็นตัวอย่าง · น้ำหนักตัวไม่มี → "ล็อก · ชั่งน้ำหนักใน Profile เพื่อปลดล็อก"
+- Dashboard hero card: avatar + `LV. N` + Tier + EXP bar → กดไป `/achievements`
+- Profile: 4 Pillars 2×2 + Tier Roadmap (DESIGN.md §6.2–6.3)
+- toast ปลดล็อก หลัง Finish workout / บันทึก run / บันทึก 1RM / จบโปรแกรม · เทียบกับ `seenAchievements` (localStorage key ใหม่ เช่น `atlas:v1:seen-achievements`) · ปลดหมวด = toast รวมอันเดียว ("🔓 ปลดล็อกหมวด Powerlifting · ได้ 4 achievements +1,350 EXP")
+- **ครั้งแรกที่เปิดฟีเจอร์** (ยังไม่มี key) → หน้าสรุปเดียว "ประวัติของคุณได้ Lv X · ปลดล็อกแล้ว N achievements" แล้วตั้ง seen = ทั้งหมด (ไม่เด้ง toast ทีละอัน)
+- responsive 390 / 768 / 1280 (`.r-grid` สำหรับรายการ achievement)
+
+### รอบ 88 — Coach เห็น Level / Tier / Achievements ของนักกีฬา
+- ⚠️ **เช็คแล้ว (2026-12-04):** coach อ่าน `sessions` / `custom_programs` / `body_metrics` / `program_state` / `one_rm_records` ของนักกีฬาได้แล้ว (RLS ใน `SUPABASE_SETUP.md`) แต่ **ไม่มี policy ให้อ่าน `runs`** → หมวด Hybrid ฝั่ง coach จะผิด
+- **Supabase:** เพิ่ม policy `coach reads athlete runs` (แบบเดียวกับ body_metrics — ลูกศิษย์ active)
+- `coachApi.ts` · `getAthleteRuns()` + `getAthleteOneRMs()` (ยังไม่มีฟังก์ชัน) · `getAthleteState()` select เพิ่ม `program_completions` (ตอนนี้ select แค่ `bio, personal_one_rms`)
+- `AthleteDetailPage` · การ์ด Level + Tier + EXP bar + รายการที่ปลดแล้ว (ใช้ component จากรอบ 87 แบบ read-only) · ไม่มี toast ฝั่ง coach
+
+### Verify (เช็คตอนทำจริง)
+- [ ] รัน SQL ที่ Supabase **ก่อน** push รอบ 85 และรอบ 88
+- [ ] `pnpm build` / lint / `pnpm test` ผ่านทุกรอบ
+- [ ] ผู้ใช้ที่จบ `sbd-12w` แล้ว → backfill → หมวด Powerlifting ปลดทันที · กด Restart แล้วยังปลด
+- [ ] ลบ run → EXP/Level ลดตาม · หมวดที่ปลดแล้วไม่ล็อกคืน
+- [ ] เปลี่ยนตัวเลขใน `achievementConfig.ts` → id ไม่เปลี่ยน, ไม่เด้ง toast ซ้ำ, เทสต์ไม่พัง
+- [ ] e2e: ใส่ข้อมูลจำลองแบบ in-memory เท่านั้น (expose store ชั่วคราวใน `main.tsx` → revert) — **ห้าม seed ผ่าน action ที่ sync** เพราะจะขึ้นบัญชีจริง
+- [ ] ฝั่ง coach ด้วยบัญชี coach จริง (ดู memory `e2e-auth-gated-pages`) — Hybrid ของนักกีฬาที่วิ่งต้องไม่เป็น 0
+
+### ข้อควรระวัง
+- ขึ้นเกณฑ์ทีหลัง → คนที่ไม่ถึงเกณฑ์ใหม่เสีย achievement / Level ลด (ตัดสินใจแล้ว ยอมรับ) · การปลดหมวดไม่ถอย
+- `seenAchievements` อยู่ใน localStorage ต่อเครื่อง → เปิดอีกเครื่องอาจเด้ง toast ซ้ำ/หน้าสรุปซ้ำ 1 ครั้ง (ยอมรับได้ v1)
+- คำนวณจากประวัติทั้งหมดทุกครั้ง → `useMemo` ผูกกับ history/runs/… · ถ้าช้าบนมือถือ (session หลายร้อย) ค่อย cache ราย-สัปดาห์
+- PR จาก row ที่สั่งด้วย RPE มาช้ากว่า row ที่สั่งด้วย % (ดู CLAUDE.md) — ยอมรับ
+- session ยกน้ำหนักยังไม่มีปุ่มลบ → "ลบแล้ว EXP ลด" ทดสอบได้แค่ run / 1RM / น้ำหนักตัว
+
+### ไฟล์
+- ใหม่: `lib/programKind.ts` · `lib/achievementConfig.ts` · `lib/achievements.ts` · `lib/exp.ts` (+ `.test.ts` ทุกตัว) · `features/achievements/AchievementsPage.tsx` · component hero card / toast / first-time summary
+- แก้: `packages/shared/src/types.ts` · `store/useProgramStore.ts` · `store/useAuthStore.ts` · `lib/syncQueue.ts` · `lib/coachApi.ts` · `router.tsx` · `DashboardPage.tsx` · `ProfilePage.tsx` · `ProgramsPage.tsx` / Program Overview / หน้า Coach (badge) · `AthleteDetailPage.tsx` · `SUPABASE_SETUP.md`
+- ไม่ทำ: สคริปต์ xlsx → config · หน้า admin แก้เกณฑ์ · เก็บ achievement บน Supabase · push notification ตอนปลดล็อก
 
 ---
 
