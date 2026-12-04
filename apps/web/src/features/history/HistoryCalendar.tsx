@@ -27,10 +27,14 @@ function Dot({ dot, size = 7 }: { dot: CalendarDot; size?: number }) {
 }
 
 // Corner wedge marking a day that beat every earlier estimated 1RM for a lift.
-function PRMark() {
+// `inline` draws the same wedge in running text (legend, week cards).
+export function PRMark({ inline = false }: { inline?: boolean }) {
   return (
     <span style={{
-      position: 'absolute', top: 3, right: 3, width: 0, height: 0,
+      ...(inline
+        ? { display: 'inline-block' }
+        : { position: 'absolute', top: 3, right: 3 }),
+      width: 0, height: 0,
       borderTop: '6px solid var(--accent)', borderLeft: '6px solid transparent',
     }} />
   )
@@ -166,10 +170,7 @@ export function HistoryCalendar({
           </div>
         ))}
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{
-            width: 0, height: 0,
-            borderTop: '6px solid var(--accent)', borderLeft: '6px solid transparent',
-          }} />
+          <PRMark inline />
           <span className="t-mono" style={{ fontSize: 10, color: 'var(--muted)' }}>PR</span>
         </div>
       </div>

@@ -2,7 +2,7 @@ import type {
   DayStatus, ProgramConfig, ProgramProgressState, RunEntry, Session,
   StructuredDay, StructuredProgram, StructuredWeek,
 } from '@atlaslog/shared'
-import { ymdLocal, ymdOfISO } from './utils.js'
+import { dateFromYMD, ymdLocal, ymdOfISO } from './utils.js'
 import { DAY_STATUS_STYLE, dayDate, dayRef, isSettled, startOfTrainingWeek } from './programStatus.js'
 import type { LiftPR } from './sessionStats.js'
 
@@ -252,12 +252,21 @@ export function monthSummary(
   trained: TrainedMap,
   todayYmd: string,
 ): MonthSummary {
+  const days = monthGrid(year, month).filter((ymd): ymd is string => !!ymd)
+  return summarizeDays(days, schedule, trained, todayYmd)
+}
+
+// Shared by the month strip and the week cards, so both apply one adherence rule.
+function summarizeDays(
+  days: string[],
+  schedule: ScheduleMap,
+  trained: TrainedMap,
+  todayYmd: string,
+): MonthSummary {
   let trainedDays = 0, sessionCount = 0, runCount = 0
   let dueDays = 0, doneDays = 0, missedDays = 0, volumeKg = 0, runKm = 0
 
-  for (const ymd of monthGrid(year, month)) {
-    if (!ymd) continue
-
+  for (const ymd of days) {
     const entries = trained.get(ymd)
     if (entries?.length) {
       trainedDays++
@@ -284,6 +293,66 @@ export function monthSummary(
     trainedDays, sessionCount, runCount, dueDays, doneDays, missedDays, volumeKg, runKm,
     adherencePct: dueDays ? Math.round((doneDays / dueDays) * 100) : 0,
   }
+}
+
+export interface WeekSummary extends MonthSummary {
+  startYmd: string
+  endYmd: string
+  // Scheduled days not reached yet (after today) — what a future week shows.
+  plannedAhead: number
+  prCount: number
+  isCurrent: boolean
+  isFuture: boolean
+}
+
+// One summary per calendar row. A row that straddles two months is counted over
+// all 7 real days, so the same week reads the same from either month.
+export function monthWeeks(
+  year: number,
+  month: number,
+  schedule: ScheduleMap,
+  trained: TrainedMap,
+  prs: Map<string, LiftPR[]>,
+  todayYmd: string,
+): WeekSummary[] {
+  const cells = monthGrid(year, month)
+  const weeks: WeekSummary[] = []
+  for (let r = 0; r < cells.length; r += 7) {
+    const anchor = cells.slice(r, r + 7).find((c): c is string => !!c)!
+    const monday = dateFromYMD(anchor)
+    monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7)
+    const days: string[] = []
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(monday)
+      d.setDate(d.getDate() + i)
+      days.push(ymdLocal(d))
+    }
+    const startYmd = days[0]!
+    const endYmd = days[6]!
+    let plannedAhead = 0, prCount = 0
+    for (const ymd of days) {
+      if (ymd > todayYmd && schedule.get(ymd)?.length) plannedAhead++
+      prCount += prs.get(ymd)?.length ?? 0
+    }
+    weeks.push({
+      ...summarizeDays(days, schedule, trained, todayYmd),
+      startYmd, endYmd, plannedAhead, prCount,
+      isCurrent: startYmd <= todayYmd && todayYmd <= endYmd,
+      isFuture: startYmd > todayYmd,
+    })
+  }
+  return weeks
+}
+
+const SHORT_MONTH = (ymd: string) =>
+  dateFromYMD(ymd).toLocaleDateString('en-US', { month: 'short' }).toUpperCase()
+
+// '1–7 DEC', or '29 NOV – 5 DEC' when the week crosses a month.
+export function weekRangeLabel(startYmd: string, endYmd: string): string {
+  const a = Number(startYmd.slice(8)), b = Number(endYmd.slice(8))
+  return startYmd.slice(0, 7) === endYmd.slice(0, 7)
+    ? `${a}–${b} ${SHORT_MONTH(endYmd)}`
+    : `${a} ${SHORT_MONTH(startYmd)} – ${b} ${SHORT_MONTH(endYmd)}`
 }
 
 // Consecutive Mon-start weeks with at least one logged entry. The current week is

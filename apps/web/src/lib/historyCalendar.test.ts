@@ -4,7 +4,8 @@ import type {
 } from '@atlaslog/shared'
 import {
   buildScheduleMap, buildTrainedMap, dotFor, monthGrid, monthLabel, monthSummary,
-  dataBounds, dayCell, dayVolume, heatBackground, monthMaxVolume, shiftMonth, weekStreak,
+  dataBounds, dayCell, dayVolume, heatBackground, monthMaxVolume, monthWeeks, shiftMonth,
+  weekRangeLabel, weekStreak,
 } from './historyCalendar.js'
 import { ymdOfISO } from './utils.js'
 
@@ -467,5 +468,58 @@ describe('dayCell PRs', () => {
 
   it('is an empty list on a day with none', () => {
     expect(dayCell('2026-09-09', new Map(), new Map(), '2026-09-14', new Map(), 0).prs).toEqual([])
+  })
+})
+
+describe('monthWeeks', () => {
+  // Sep 2026 starts on a Tuesday: rows Aug 31–Sep 6 … Sep 28–Oct 4.
+  // Scheduled Mondays: Sep 7, 14, 21, 28.
+  const schedule = buildScheduleMap([makeProgram([1, 2, 3, 4])], configFor('2026-09-07'), {})
+
+  it('gives one week per calendar row, Monday to Sunday', () => {
+    const weeks = monthWeeks(2026, 8, schedule, new Map(), new Map(), '2026-09-14')
+    expect(weeks).toHaveLength(monthGrid(2026, 8).length / 7)
+    expect(weeks[0]).toMatchObject({ startYmd: '2026-08-31', endYmd: '2026-09-06' })
+    expect(weeks.at(-1)).toMatchObject({ startYmd: '2026-09-28', endYmd: '2026-10-04' })
+    // Aug 2026 starts on a Saturday and needs six rows.
+    expect(monthWeeks(2026, 7, schedule, new Map(), new Map(), '2026-09-14')).toHaveLength(6)
+  })
+
+  it('counts the neighbouring month\'s days of a straddling week', () => {
+    const trained = buildTrainedMap([session(isoAt(2026, 8, 31))], [run(isoAt(2026, 10, 2))])
+    const sep = monthWeeks(2026, 8, schedule, trained, new Map(), '2026-10-30')
+    expect(sep[0]!.sessionCount).toBe(1)
+    expect(sep.at(-1)!.runCount).toBe(1)
+    expect(sep.at(-1)!.runKm).toBe(5)
+    // The same week seen from October reads the same.
+    const oct = monthWeeks(2026, 9, schedule, trained, new Map(), '2026-10-30')
+    expect(oct[0]).toEqual(sep.at(-1))
+  })
+
+  it('applies the month strip\'s adherence rule per week', () => {
+    const done = buildScheduleMap(
+      [makeProgram([1, 2, 3, 4])], configFor('2026-09-07'), progressFor({ w1: { d1: 'done' } }),
+    )
+    const weeks = monthWeeks(2026, 8, done, new Map(), new Map(), '2026-09-21')
+    expect(weeks[1]).toMatchObject({ dueDays: 1, doneDays: 1, missedDays: 0 })
+    expect(weeks[2]).toMatchObject({ dueDays: 1, doneDays: 0, missedDays: 1 })
+    // Today (Sep 21) is not missed yet, and is not planned-ahead either.
+    expect(weeks[3]).toMatchObject({ dueDays: 0, missedDays: 0, plannedAhead: 0, isCurrent: true })
+    expect(weeks[4]).toMatchObject({ plannedAhead: 1, isFuture: true, isCurrent: false })
+  })
+
+  it('totals the PRs set in the week', () => {
+    const pr = { lift: 'squat' as const, e1rm: 160, sessionId: 'x' }
+    const prs = new Map([['2026-09-08', [pr]], ['2026-09-10', [pr, { ...pr, lift: 'bench' as const }]]])
+    const weeks = monthWeeks(2026, 8, schedule, new Map(), prs, '2026-09-30')
+    expect(weeks[1]!.prCount).toBe(3)
+    expect(weeks[2]!.prCount).toBe(0)
+  })
+})
+
+describe('weekRangeLabel', () => {
+  it('names the month once inside a month, both when crossing', () => {
+    expect(weekRangeLabel('2026-12-07', '2026-12-13')).toBe('7–13 DEC')
+    expect(weekRangeLabel('2026-11-30', '2026-12-06')).toBe('30 NOV – 6 DEC')
   })
 })

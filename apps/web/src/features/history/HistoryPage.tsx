@@ -5,7 +5,7 @@ import { useProgramStore } from '../../store/useProgramStore.js'
 import { STRUCTURED_PROGRAMS } from '../../lib/twelveWeekProgram.js'
 import { resolveDayRef } from '../../lib/programStatus.js'
 import {
-  buildScheduleMap, buildTrainedMap, dotFor, monthLabel, monthSummary, shiftMonth, weekStreak,
+  buildScheduleMap, buildTrainedMap, dotFor, monthLabel, monthSummary, monthWeeks, shiftMonth, weekStreak,
   type MonthSummary,
 } from '../../lib/historyCalendar.js'
 import { prDaysByLift } from '../../lib/sessionStats.js'
@@ -16,6 +16,7 @@ import { SessionCard } from './SessionCard.js'
 import { RunCard } from './RunCard.js'
 import { HistoryCalendar } from './HistoryCalendar.js'
 import { DayDetailSheet } from './DayDetailSheet.js'
+import { WeekSummaryList } from './WeekSummaryList.js'
 
 type TimelineItem =
   | { kind: 'session'; date: string; data: Session }
@@ -130,6 +131,10 @@ export function HistoryPage() {
   )
   const streak = useMemo(() => weekStreak(trained), [trained])
   const prs = useMemo(() => prDaysByLift(history), [history])
+  const weeks = useMemo(
+    () => monthWeeks(cursor.year, cursor.month, schedule, trained, prs, todayYmd),
+    [cursor, schedule, trained, prs, todayYmd],
+  )
 
   const groups = useMemo(() => {
     const items: TimelineItem[] = [
@@ -210,6 +215,7 @@ export function HistoryPage() {
             onShift={delta => setCursor(c => shiftMonth(c.year, c.month, delta))}
             onSelectDay={setSelected}
           />
+          <WeekSummaryList key={`${cursor.year}-${cursor.month}`} weeks={weeks} />
         </>
       ) : groups.length === 0 ? (
         // Reachable now that a configured program keeps the page out of the
