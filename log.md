@@ -1,12 +1,12 @@
 # Atlaslog — Development Log
 
-> อัปเดตล่าสุด: 2026-12-04 (รอบ 85–88 — PLANNED: Achievements / EXP / Level แผนลงมือ · รอบ 84 — ✅ SHIPPED: History Calendar สรุปรายสัปดาห์ + Top set total · รอบ 83 — ✅ SHIPPED: หน้า 1RM SBD Total + Baseline + Total Log/โน้ต · รอบ 82 — ✅ SHIPPED: Body Composition ใช้ SMM / Body Fat Mass (kg) · รอบ 81 — ✅ SHIPPED: Home ข้ามโปรแกรมที่ Pause · รอบ 80 — ✅ SHIPPED: เพิ่มวันอาทิตย์ (Sun) · รอบ 79 — ✅ SHIPPED: หน้าแก้ไขโปรแกรมแบบรายสัปดาห์ · รอบ 78 — ✅ SHIPPED: แก้ Phase ถูกเขียนทับตอน Edit โปรแกรม · รอบ 77 — ✅ SHIPPED: Import Excel บันทึกเป็น Draft · รอบ 76 — ✅ SHIPPED: Responsive · รอบ 75 — PLANNED: Gamification EXP/Level/Tier)
+> อัปเดตล่าสุด: 2026-12-04 (รอบ 85 — ✅ SHIPPED: Program tag + programCompletions · รอบ 86–88 — PLANNED: Achievements engine / UI / Coach · รอบ 84 — ✅ SHIPPED: History Calendar สรุปรายสัปดาห์ + Top set total · รอบ 83 — ✅ SHIPPED: หน้า 1RM SBD Total + Baseline + Total Log/โน้ต · รอบ 82 — ✅ SHIPPED: Body Composition ใช้ SMM / Body Fat Mass (kg) · รอบ 81 — ✅ SHIPPED: Home ข้ามโปรแกรมที่ Pause · รอบ 80 — ✅ SHIPPED: เพิ่มวันอาทิตย์ (Sun) · รอบ 79 — ✅ SHIPPED: หน้าแก้ไขโปรแกรมแบบรายสัปดาห์ · รอบ 78 — ✅ SHIPPED: แก้ Phase ถูกเขียนทับตอน Edit โปรแกรม · รอบ 77 — ✅ SHIPPED: Import Excel บันทึกเป็น Draft · รอบ 76 — ✅ SHIPPED: Responsive · รอบ 75 — PLANNED: Gamification EXP/Level/Tier)
 >
 > 📘 คู่มือ Coaching: `docs/coaching-guide.md`
 
 ---
 
-## 2026-12-04 — รอบ 85–88 (PLANNED, ยังไม่ลงมือ): Achievements / EXP / Level — แผนลงมือ
+## 2026-12-04 — รอบ 85–88 (รอบ 85 ✅ SHIPPED `9d32da9` · 86–88 PLANNED): Achievements / EXP / Level — แผนลงมือ
 
 ต่อจาก**รอบ 75** (แนวคิด) + spec เต็มใน **`docs/achievements-design.md`** (§10 ตัดสินใจครบแล้ว `eeb661f`) · แตกเป็น 4 รอบ แต่ละรอบ ship ได้เองไม่ทำแอปพัง · ลำดับ: ฐานข้อมูล/tag → engine (pure + test) → UI → coach
 
@@ -18,6 +18,8 @@
 - sync: `syncQueue.ts` `program-state-upsert` เพิ่ม `program_completions` · hydrate ใน `useAuthStore.ts` (บรรทัด ~127 ข้าง `program_meta`)
 - **Supabase (รันเอง ไม่มากับ git push):** `alter table public.program_state add column if not exists program_completions jsonb not null default '[]';` → จดลง `SUPABASE_SETUP.md` · ⚠️ **ต้องรัน SQL ก่อน deploy** ไม่งั้น upsert มีคอลัมน์ที่ไม่มีอยู่ → sync program_state พังทั้งแถว
 - test: `programTags` ครบ 4 แถว + วิ่งล้วน + ยก/วิ่งคนละสัปดาห์ (ไม่ hybrid) + คนละวันในสัปดาห์เดียวกัน (hybrid) + weekly · Restart/ลบโปรแกรมแล้วแถวยังอยู่ · backfill ไม่ซ้ำ · จบซ้ำหลัง Restart = แถวใหม่
+- **สถานะ (2026-12-04): ✅ SHIPPED `9d32da9`** · SQL `program_completions` **รันบน Supabase แล้ว** (ผู้ใช้ยืนยัน Success) · `lib/programKind.ts` (`programTags` / `programTagText` / `completionKinds` / `missingCompletions`) · `components/ProgramTagPills.tsx` ใน Programs (2 การ์ด, แถว tag `flexWrap` แล้วเพราะ HYBRID ล้นที่ 390px) + Program Overview · Coach เปลี่ยน `GENERAL`/`POWERLIFTING` เป็น `programTagText` · store: จดตอน false → true ใน `setDayStatus` · `setProgramState` = **union** กับ local (append-only) แล้ว `backfillCompletions()` · **ไม่ backfill ตอน localStorage rehydrate** (จะ upsert blob local ทับ cloud ก่อนโหลดเสร็จ) · ไม่ทำ filter ตาม tag ในคลังโปรแกรม
+  - verify: build/lint ผ่าน · `pnpm test` = **323 / 19 files** (+19: `programKind.test.ts`, `store/programCompletions.test.ts`) · dev ต่อ Supabase จริง: badge แสดงถูก (Hybrid Powerlifting Sumo = POWERLIFTING + HYBRID, weekly ไม่มี tag) · upsert `program_state` พร้อม `program_completions` → **200**, sync queue ว่าง · ยังไม่ได้เห็นการจดจริงตอนจบโปรแกรมบนจอ (มี unit test)
 
 ### รอบ 86 — Engine (pure, ยังไม่มี UI)
 - `lib/achievementConfig.ts` · **ตัวเลขทุกตัวอยู่ที่นี่ที่เดียว** เรียงตามแถวใน `docs/achievements-thresholds.xlsx` (เกณฑ์ขั้น · EXP ต่อระดับ · EXP sources + cap · สูตร Level · ช่วง Tier)
