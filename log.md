@@ -1,6 +1,6 @@
 # Atlaslog — Development Log
 
-> อัปเดตล่าสุด: 2026-12-07 (รอบ 89 — ✅ SHIPPED: ปิด 🔴 sync data-loss 4 ตัว · รอบ 85 — ✅ SHIPPED: Program tag + programCompletions · รอบ 86–87 — ✅ SHIPPED: Achievements engine + UI · รอบ 88 — PLANNED: Coach · รอบ 84 — ✅ SHIPPED: History Calendar สรุปรายสัปดาห์ + Top set total · รอบ 83 — ✅ SHIPPED: หน้า 1RM SBD Total + Baseline + Total Log/โน้ต · รอบ 82 — ✅ SHIPPED: Body Composition ใช้ SMM / Body Fat Mass (kg) · รอบ 81 — ✅ SHIPPED: Home ข้ามโปรแกรมที่ Pause · รอบ 80 — ✅ SHIPPED: เพิ่มวันอาทิตย์ (Sun) · รอบ 79 — ✅ SHIPPED: หน้าแก้ไขโปรแกรมแบบรายสัปดาห์ · รอบ 78 — ✅ SHIPPED: แก้ Phase ถูกเขียนทับตอน Edit โปรแกรม · รอบ 77 — ✅ SHIPPED: Import Excel บันทึกเป็น Draft · รอบ 76 — ✅ SHIPPED: Responsive · รอบ 75 — PLANNED: Gamification EXP/Level/Tier)
+> อัปเดตล่าสุด: 2026-12-07 (รอบ 88 — ✅ SHIPPED: Coach เห็น Level/Tier/Achievements ของนักกีฬา · รอบ 89 — ✅ SHIPPED: ปิด 🔴 sync data-loss 4 ตัว · รอบ 85 — ✅ SHIPPED: Program tag + programCompletions · รอบ 86–87 — ✅ SHIPPED: Achievements engine + UI · รอบ 84 — ✅ SHIPPED: History Calendar สรุปรายสัปดาห์ + Top set total · รอบ 83 — ✅ SHIPPED: หน้า 1RM SBD Total + Baseline + Total Log/โน้ต · รอบ 82 — ✅ SHIPPED: Body Composition ใช้ SMM / Body Fat Mass (kg) · รอบ 81 — ✅ SHIPPED: Home ข้ามโปรแกรมที่ Pause · รอบ 80 — ✅ SHIPPED: เพิ่มวันอาทิตย์ (Sun) · รอบ 79 — ✅ SHIPPED: หน้าแก้ไขโปรแกรมแบบรายสัปดาห์ · รอบ 78 — ✅ SHIPPED: แก้ Phase ถูกเขียนทับตอน Edit โปรแกรม · รอบ 77 — ✅ SHIPPED: Import Excel บันทึกเป็น Draft · รอบ 76 — ✅ SHIPPED: Responsive · รอบ 75 — PLANNED: Gamification EXP/Level/Tier)
 >
 > 📘 คู่มือ Coaching: `docs/coaching-guide.md`
 
@@ -42,11 +42,11 @@ frontend ล้วน **ไม่แตะ schema / ไม่ต้องรั�
 
 ### ถัดไป
 - ทดสอบ offline กับ Supabase จริง 1 ครั้งบน production (ยังไม่ได้ทำ)
-- แล้วต่อ **รอบ 88** (coach เห็น Level/Tier — ต้องรัน SQL `coach reads athlete runs` ก่อน)
+- ~~แล้วต่อ **รอบ 88**~~ ✅ ship แล้ว `7a11f16` (ดูในหัวข้อรอบ 85–88)
 
 ---
 
-## 2026-12-04 — รอบ 85–88 (รอบ 85 ✅ SHIPPED `9d32da9` · 86 ✅ `644982c` · 87 ✅ `7d105bf` · 88 PLANNED): Achievements / EXP / Level — แผนลงมือ
+## 2026-12-04 — รอบ 85–88 (รอบ 85 ✅ SHIPPED `9d32da9` · 86 ✅ `644982c` · 87 ✅ `7d105bf` · 88 ✅ `7a11f16` 2026-12-07): Achievements / EXP / Level — แผนลงมือ
 
 ต่อจาก**รอบ 75** (แนวคิด) + spec เต็มใน **`docs/achievements-design.md`** (§10 ตัดสินใจครบแล้ว `eeb661f`) · แตกเป็น 4 รอบ แต่ละรอบ ship ได้เองไม่ทำแอปพัง · ลำดับ: ฐานข้อมูล/tag → engine (pure + test) → UI → coach
 
@@ -95,6 +95,14 @@ frontend ล้วน **ไม่แตะ schema / ไม่ต้องรั�
 - **Supabase:** เพิ่ม policy `coach reads athlete runs` (แบบเดียวกับ body_metrics — ลูกศิษย์ active)
 - `coachApi.ts` · `getAthleteRuns()` + `getAthleteOneRMs()` (ยังไม่มีฟังก์ชัน) · `getAthleteState()` select เพิ่ม `program_completions` (ตอนนี้ select แค่ `bio, personal_one_rms`)
 - `AthleteDetailPage` · การ์ด Level + Tier + EXP bar + รายการที่ปลดแล้ว (ใช้ component จากรอบ 87 แบบ read-only) · ไม่มี toast ฝั่ง coach
+- **สถานะ (2026-12-07): ✅ SHIPPED `7a11f16`** (+ docs `5c5a711`) · SQL `coach reads athlete runs` **รันบน Supabase แล้ว** (ผู้ใช้ยืนยัน Success) → จดเป็น **§2n** ใน `SUPABASE_SETUP.md`
+  - `lib/coachApi.ts` · `getAthleteRuns()` / `getAthleteOneRMs()` (map เหมือน `loadUserData`) · `getAthleteState()` select `bio, personal_one_rms, progress, program_completions` → คืน `AthleteState` (ไม่มีแถว = ค่าว่าง ไม่พัง)
+  - `hooks/useAchievements.ts` · แยก **`buildAchievementsView(data)`** (pure) — `/achievements` กับฝั่ง coach ใช้ตัวเดียว ตัวเลขตรงกันโดยโครงสร้าง · `programs` ต้องรวม `STRUCTURED_PROGRAMS` เอง
+  - `features/coach/AthleteAchievements.tsx` (ใหม่) · `LevelHeroCard` (ไม่มี `onOpen`) + บรรทัด ซ้อม/ACHIEVEMENTS EXP + pill 3 หมวด (หมวดล็อก = "ล็อก", ไม่กดได้) + achievement ที่ได้แล้ว **เฉพาะหมวดที่ปลดแล้ว** เรียง special → platinum → … · preview 6 + ปุ่ม "ดูทั้งหมด (N)" / "ย่อ" · ไม่มีชื่อนักกีฬาในหน้า → avatar "A"
+  - `AthleteDetailPage.tsx` · `Promise.all` เพิ่ม runs + 1RM · การ์ดอยู่ใต้ LIFETIME · `useMemo` วางก่อน early return (rules of hooks)
+  - `AchievementsPage.tsx` · export `AchievementCard`, `onWeigh` optional (ไม่ส่ง = read-only: "ล็อก · ยังไม่เคยบันทึกน้ำหนักตัว" แทนปุ่มไป `/body`) · `categoryCount()` ย้ายไป `lib/achievementFormat.ts` ใช้ร่วมสองหน้า
+  - verify: build/lint ผ่าน · `pnpm test` = **387 / 25 files** (+4 `lib/coachApi.test.ts`: map runs/1RM, select คอลัมน์ใหม่, ไม่มีแถว = ค่าว่าง) · **e2e dev + Supabase จำลอง** (`context.route`, ไม่แตะบัญชีจริง) นักกีฬา 4 แบบ ที่ 390px: ครบ = Lv 21 Steel HYBRID 10/31 · **ไม่มี runs** = Lv 18 HYBRID 1/31 (= อาการก่อนมี policy) · ยังไม่จบโปรแกรม = PL/HYBRID ล็อก · ใหม่ = Lv 1 Rookie + "ยังไม่มี achievement ที่ปลดล็อก" · **login เป็นนักกีฬาเอง `/achievements` = ตัวเลขตรงกับ coach ทุกช่อง** · 1280px 2 คอลัมน์ OK · 0 console errors
+  - ⚠️ **ยังไม่ได้ทดสอบด้วยบัญชี coach จริงบน production** — ตัวจำลองไม่ตรวจ RLS · ต้องเช็ค: เปิดนักกีฬาที่วิ่ง → HYBRID ไม่เป็น 0 และ Level ตรงกับ `/achievements` ของนักกีฬา
 
 ### Verify (เช็คตอนทำจริง)
 - [ ] รัน SQL ที่ Supabase **ก่อน** push รอบ 85 และรอบ 88
