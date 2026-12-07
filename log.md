@@ -2722,6 +2722,8 @@ commit `7fcaabe` (fix)
 > · ข้อที่เหลือ **ยังไม่ได้ re-verify กับโค้ดรอบนี้** เลขบรรทัดยังเป็นของ 2026-09-07
 >
 > 📍 **2026-12-07 (รอบ 89): ปิด 🔴 sync data-loss แล้ว** — เหลือเปิด **4 ข้อ** (🟡 accessory periodization · 🟡 persist version/migrate · 🟡 totalWeeks · ⚠️ coach edge function)
+>
+> 📍 **2026-12-07 (หลังรอบ 90): เพิ่ม 3 ข้อ 🟢 เรื่องเล็กที่เจอระหว่างทำรอบ 88–90** (nav HOME ไฮไลต์ · สัปดาห์ Home เริ่มอาทิตย์ · header log.md ค้าง) — เก็บไว้ก่อน ยังไม่ลงมือ
 
 | ระดับ | ข้อ | ผลกระทบถ้าไม่ทำ |
 |---|---|---|
@@ -2732,6 +2734,9 @@ commit `7fcaabe` (fix)
 | 🟡 | persist ไม่มี `version`/`migrate` — `persist(` ที่ `useAppStore.ts:56` และ `useProgramStore.ts:70` (grep `version`/`migrate` ไม่เจอในทั้งสองไฟล์) | วันนี้ยังไม่พัง แต่**ใส่ทีหลังไม่ได้** (zustand ถือ state ที่ไม่มี version = version 0) |
 | 🟡 | `totalWeeks` = **จำนวนสัปดาห์ที่มีข้อมูล ไม่ใช่เลขสัปดาห์สูงสุด** — `excelImport.ts:324` | ไฟล์ที่เลขสัปดาห์เป็น 1, 2, 5 ได้ `totalWeeks: 3` แต่ `weeks.at(-1).weekNumber === 5` และช่วงที่ขาดผ่านเงียบ ๆ ไม่เตือน → อะไรที่วน `1..totalWeeks` หรืออ่านว่า "สัปดาห์สุดท้าย" เพี้ยน · พบรอบ 47 · เทสต์ `gappy week numbers` ใน `excelImport.test.ts` บันทึกพฤติกรรมปัจจุบันไว้แล้ว · แก้ = กระทบ consumer ของ `totalWeeks` ทุกจุด ควรเป็นรอบแยก · 📍 **รอบ 53: `isProgramComplete()` เลิกพึ่ง `totalWeeks` แล้ว** (นับจาก `program.weeks.length`) — consumer ที่อันตรายที่สุดปลอดแล้ว แต่ตัวฟิลด์ยังเพี้ยน **ข้อนี้ยังเปิด** |
 | ⚠️ | coach edge function เปิดให้ harvest อีเมล — `supabase/functions/coach/index.ts:59` | **ยืนยันว่าเปิดอยู่จริงบน prod**: `:59` `data.users.find(u => u.id.toLowerCase().startsWith(value))` match ด้วย prefix ของ UUID + grep `profiles`/`role` **ไม่เจอในไฟล์เลย** = ไม่เช็ค role จริง + คืน `athleteEmail` เสมอที่ `:91` (active) และ `:107` (pending) → authed คนไหนก็ไล่ prefix ดึงอีเมลได้ · **ตัดสินใจแล้วว่ายังไม่แตะ** (ต้อง deploy edge function แยก) |
+| 🟢 | ไอคอน **HOME** ใน nav ยังไฮไลต์ตอนอยู่หน้า coach | UI เล็ก ๆ ทำให้ดูเหมือนยังอยู่หน้า Home · พบรอบ 88 · ยังไม่ได้หาตำแหน่งในโค้ด |
+| 🟢 | สถิติสัปดาห์บน Home เริ่มนับ**วันอาทิตย์** แต่โปรแกรมเริ่มสัปดาห์**วันจันทร์** (รอบ 80) — `DashboardPage.tsx:112` `weekStart = today − getDay()` | ตัวเลขสัปดาห์บน Home ไม่ตรงกับสัปดาห์ของโปรแกรม (ซ้อมวันอาทิตย์ถูกนับเข้าสัปดาห์ถัดไป) · พบรอบ 90 |
+| 🟢 | บรรทัด `> อัปเดตล่าสุด:` หัวไฟล์ยาวเกิน + ยังมี "รอบ 75 — PLANNED" ค้างอยู่ทั้งที่ทำจริงในรอบ 85–88 แล้ว | เอกสารอ่านสับสน · ควรตัดให้เหลือแค่ 2–3 รอบล่าสุด |
 
 ---
 
