@@ -521,6 +521,18 @@ export function sortDaysByWeekday<T extends { dayOfWeek: string }>(days: T[]): T
   return [...days].sort((a, b) => (DAY_ORDER[a.dayOfWeek] ?? 8) - (DAY_ORDER[b.dayOfWeek] ?? 8))
 }
 
+// The next day still to train AFTER today in this week (Mon → Sun), for Home's
+// rest-day card. Stays inside the week: the week after is pickActiveWeek's call.
+export function nextOpenDay(
+  week: StructuredWeek,
+  todayShort: string,
+  statusOf: (dayId: string) => DayStatus | undefined,
+): StructuredDay | null {
+  const today = DAY_ORDER[todayShort] ?? 0
+  return sortDaysByWeekday(week.days)
+    .find(d => (DAY_ORDER[d.dayOfWeek] ?? 8) > today && !isSettled(statusOf(d.id))) ?? null
+}
+
 // The calendar date a program day falls on. Weeks are 7-day blocks counted from
 // startDate (same arithmetic as scheduledWeekNum and the week ranges shown on the
 // overview page), and every weekday name appears exactly once inside a block —

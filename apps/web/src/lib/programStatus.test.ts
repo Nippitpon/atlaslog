@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import type { DayStatus, ProgramProgressState, StructuredProgram } from '@atlaslog/shared'
+import type { DayStatus, ProgramProgressState, StructuredDay, StructuredProgram, StructuredWeek } from '@atlaslog/shared'
 import {
+  nextOpenDay,
   dayRef, resolveDayRef, doneDaysInWeek, settledDaysInWeek, remainingDays, programProgress,
   reachedWeekNum, sortDaysByWeekday, startOfTrainingWeek, isWeekDone, weekStatus, getProgramStatus, isProgramComplete, dayDate, isDayPast,
   programDateState, daysUntilStart, pickHomeProgram, groupProgramsByStatus,
@@ -486,5 +487,31 @@ describe('sortDaysByWeekday', () => {
     const days = [{ dayOfWeek: 'Fri' }, { dayOfWeek: 'Mon' }]
     sortDaysByWeekday(days)
     expect(days[0]!.dayOfWeek).toBe('Fri')
+  })
+})
+
+describe('nextOpenDay', () => {
+  const day = (id: string, dayOfWeek: string) => ({ id, dayOfWeek, focus: id, exercises: [] }) as unknown as StructuredDay
+  // Stored out of calendar order on purpose: Sun added first, Wed after Fri.
+  const week: StructuredWeek = { id: 'w1', weekNumber: 1, phase: 'Accumulation', days: [day('sun', 'Sun'), day('mon', 'Mon'), day('fri', 'Fri'), day('wed', 'Wed')] }
+  const none = () => undefined
+
+  it('returns the first day after today in Mon → Sun order', () => {
+    expect(nextOpenDay(week, 'Tue', none)?.id).toBe('wed')
+    expect(nextOpenDay(week, 'Mon', none)?.id).toBe('wed')
+  })
+
+  it('skips days already done or skipped', () => {
+    const st: Record<string, DayStatus> = { wed: 'done', fri: 'skipped' }
+    expect(nextOpenDay(week, 'Tue', id => st[id])?.id).toBe('sun')
+  })
+
+  it('Sunday is the last day of the week, not the first', () => {
+    expect(nextOpenDay(week, 'Sat', none)?.id).toBe('sun')
+    expect(nextOpenDay(week, 'Sun', none)).toBeNull()
+  })
+
+  it('never returns today or an earlier day', () => {
+    expect(nextOpenDay(week, 'Fri', id => (id === 'sun' ? 'done' : undefined))).toBeNull()
   })
 })

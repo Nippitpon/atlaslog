@@ -12,12 +12,12 @@ import { weeklyVolume, getDayOfWeek, runTarget, formatNum2, formatDMY } from '..
 import { latestWeightKg, weeklyCalories } from '../../lib/calories.js'
 import { CalorieRing } from './CalorieRing.js'
 import { useStartWorkout } from '../../hooks/useStartWorkout.js'
-import { pickHomeProgram, pickActiveWeek, sortDaysByWeekday, dayRef as buildDayRef } from '../../lib/programStatus.js'
+import { pickHomeProgram, pickActiveWeek, sortDaysByWeekday, nextOpenDay, dayRef as buildDayRef } from '../../lib/programStatus.js'
 import { IconDumbbell, IconSearch, IconCheck, IconBell, IconRun, IconUsers, IconX, IconPlay, IconTrendingUp } from '../../components/icons/index.js'
 import { OneRMSparkline } from '../../components/charts/OneRMSparkline.js'
 import { buildLiftSeries } from '../../lib/oneRM.js'
 import { useAchievements } from '../../hooks/useAchievements.js'
-import { LevelHeroCard } from '../achievements/LevelHeroCard.js'
+import { LevelPill } from '../achievements/LevelPill.js'
 
 // Indexed by Date.getDay() (0 = Sunday)
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
@@ -64,8 +64,7 @@ export function DashboardPage() {
   const { history, personalOneRMs, bodyMetrics, runs, oneRMHistory } = useAppStore()
   const startWorkout = useStartWorkout()
   const { configs, getDayStatus, getDayLayout, customPrograms, progress, programMeta, setProgramPaused } = useProgramStore()
-  const { notifications, refreshNotifications, username, user } = useAuthStore()
-  const heroName = username ?? user?.email ?? 'Athlete'
+  const { notifications, refreshNotifications } = useAuthStore()
   const { exp } = useAchievements()
 
   const [showNotifs, setShowNotifs] = useState(false)
@@ -184,6 +183,21 @@ export function DashboardPage() {
     return { day, exercises, program, currentWeek }
   }, [activeProgramInfo, getDayStatus, getDayLayout])
 
+  // No session left today (rest day, or today's already done) → say so, and point
+  // at the next day of this week still to train.
+  const restInfo = useMemo(() => {
+    if (!activeProgramInfo || todayReminder) return null
+    const todayShort = DAY_SHORT[new Date().getDay()]
+    const { program, week: currentWeek } = activeProgramInfo
+    const statusOf = (dayId: string) => getDayStatus(program.id, currentWeek.id, dayId)
+    const today = currentWeek.days.find(d => d.dayOfWeek === todayShort)
+    return {
+      doneToday: !!today && statusOf(today.id) === 'done',
+      next: nextOpenDay(currentWeek, todayShort, statusOf),
+      weekHref: `/programs/${program.id}/week/${currentWeek.id}`,
+    }
+  }, [activeProgramInfo, todayReminder, getDayStatus])
+
   // Where every "go for a run" tap on Home leads. When today's program day
   // prescribes a run, the link carries that day so logging closes it out
   // (useProgramStore.setRunDayStatus); otherwise it's a plain free run. Once the
@@ -212,6 +226,8 @@ export function DashboardPage() {
           <div className="sub">{getDayOfWeek()}</div>
           <h1>Let's lift.</h1>
         </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <LevelPill level={exp.level} onOpen={() => navigate('/achievements')} />
         <button
           className="btn-icon"
           onClick={() => setShowNotifs(true)}
@@ -230,97 +246,65 @@ export function DashboardPage() {
             </span>
           )}
         </button>
+        </div>
       </div>
 
 
       <div className="r-cols">
         <div>
-          <div style={{ padding: '0 20px 16px' }}>
-            <LevelHeroCard exp={exp} name={heroName} onOpen={() => navigate('/achievements')} />
-          </div>
-
-          {/* Today's training reminder */}
+          {/* Today's session — the main card on Home */}
           {todayReminder && (() => {
             const { day, exercises, program, currentWeek } = todayReminder
             // resolveDayExercises drops running rows, so those still come off the raw
             // program day — same split DayCard uses on the Week page.
             const runs = day.exercises.filter(e => e.type === 'running')
             const hasLifts = exercises.length > 0
+            const runOnly = !hasLifts && runs.length > 0
             const calcRMs = resolveCalcRMs(program, configs[program.id], personalOneRMs)
             const weekHref = `/programs/${program.id}/week/${currentWeek.id}`
-
-            // Running-only day → the whole card opens the /runs logger
-            if (!hasLifts && runs.length > 0) {
-              const target = runTarget(runs[0])
-              return (
-                <div style={{ padding: '0 20px', marginBottom: 16 }}>
-                  <button
-                    style={{ all: 'unset', cursor: 'pointer', display: 'block', width: '100%', boxSizing: 'border-box' }}
-                    onClick={() => navigate(todayRunHref)}
-                  >
-                    <div className="card card-tight" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                      <div style={{ fontSize: 22 }}>🏃</div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div className="t-eyebrow" style={{ fontSize: 9, marginBottom: 2 }}>TODAY'S SESSION</div>
-                        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 15 }}>
-                          {day.focus}
-                        </div>
-                        {target && (
-                          <div className="t-mono" style={{ fontSize: 10, color: 'var(--muted)', marginTop: 2 }}>{target}</div>
-                        )}
-                      </div>
-                      <span className="t-mono" style={{ fontSize: 11, color: 'var(--accent)' }}>RUN →</span>
-                    </div>
-                  </button>
-                </div>
-              )
-            }
+            const runLine = runs[0] && runTarget(runs[0])
 
             return (
               <div style={{ padding: '0 20px', marginBottom: 16 }}>
-                <div className="card card-tight">
-                  {/* Two tap targets: the body opens the week, START begins the workout */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', boxSizing: 'border-box' }}>
-                    <button
-                      style={{ all: 'unset', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}
-                      onClick={() => navigate(weekHref)}
-                    >
-                      <div style={{ fontSize: 22 }}>🗓️</div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div className="t-eyebrow" style={{ fontSize: 9, marginBottom: 2 }}>TODAY'S SESSION</div>
-                        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 15 }}>
-                          {day.focus}
-                        </div>
+                <div className="card">
+                  {/* Header opens the week; the button below starts (or logs) the day */}
+                  <button
+                    style={{ all: 'unset', cursor: 'pointer', display: 'block', width: '100%', boxSizing: 'border-box' }}
+                    onClick={() => navigate(weekHref)}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+                      <div className="t-eyebrow" style={{ fontSize: 9 }}>TODAY'S SESSION</div>
+                      <div className="t-mono" style={{
+                        fontSize: 10, color: 'var(--muted)', minWidth: 0,
+                        overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                      }}>
+                        {program.name} · W{currentWeek.weekNumber}
                       </div>
-                    </button>
-                    <button
-                      className="t-mono"
-                      style={{
-                        background: 'transparent', border: 'none', cursor: 'pointer', flexShrink: 0,
-                        fontSize: 11, color: 'var(--accent)', padding: '6px 2px 6px 10px',
-                      }}
-                      onClick={handleStartToday}
-                    >
-                      START →
-                    </button>
-                  </div>
+                    </div>
+                    <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 22, lineHeight: 1.15, marginTop: 6, letterSpacing: '-0.02em' }}>
+                      {day.focus}
+                    </div>
+                    {runOnly && runLine && (
+                      <div className="t-mono" style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>{runs[0].name} · {runLine}</div>
+                    )}
+                  </button>
 
                   {/* The day's lifts in the user's own order — capped like the Week
                       page's DayCard so a long day can't take over the dashboard. */}
-                  {exercises.length > 0 && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 10, paddingLeft: 34 }}>
+                  {hasLifts && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginTop: 12 }}>
                       {exercises.slice(0, PREVIEW_ROWS).map((ex, i) => {
                         const wt = structuredWeight(ex, calcRMs)
                         return (
                           <div key={ex.id ?? i} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <span style={{ fontSize: 12, color: 'var(--text-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            <span style={{ fontSize: 13, color: 'var(--text-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               {ex.name}
                               {/* Without the label a top set and its back-off read as the same row */}
                               {ex.label && (
-                                <span style={{ color: 'var(--muted)', fontSize: 10 }}> · {ex.label}</span>
+                                <span style={{ color: 'var(--muted)', fontSize: 11 }}> · {ex.label}</span>
                               )}
                             </span>
-                            <span className="t-mono" style={{ fontSize: 10, color: 'var(--muted)', marginLeft: 'auto', flexShrink: 0 }}>
+                            <span className="t-mono" style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 'auto', flexShrink: 0 }}>
                               {ex.sets != null && `${ex.sets}×${ex.reps}`}
                               {ex.rpe !== undefined && ` @${ex.rpe}`}
                               {wt ? <span style={{ color: 'var(--accent)', marginLeft: 6 }}>{wt}kg</span> : null}
@@ -337,7 +321,7 @@ export function DashboardPage() {
                   )}
 
                   {/* Running on a lifting day → separate tap target to /runs */}
-                  {runs.length > 0 && (
+                  {hasLifts && runs.length > 0 && (
                     <button
                       onClick={() => navigate(todayRunHref)}
                       style={{
@@ -348,16 +332,48 @@ export function DashboardPage() {
                     >
                       <IconRun size={15} style={{ color: 'var(--accent)', flexShrink: 0 }} />
                       <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{runs[0].name}</span>
-                      {runTarget(runs[0]) && (
-                        <span className="t-mono" style={{ fontSize: 10, color: 'var(--muted)' }}>{runTarget(runs[0])}</span>
+                      {runLine && (
+                        <span className="t-mono" style={{ fontSize: 10, color: 'var(--muted)' }}>{runLine}</span>
                       )}
                       <span className="t-mono" style={{ fontSize: 10, color: 'var(--accent)', marginLeft: 'auto' }}>LOG →</span>
                     </button>
                   )}
+
+                  <button
+                    className="btn btn-primary"
+                    style={{ width: '100%', marginTop: 14, gap: 8 }}
+                    onClick={runOnly ? () => navigate(todayRunHref) : handleStartToday}
+                  >
+                    {runOnly ? <IconRun size={16} /> : <IconPlay size={14} />}
+                    {runOnly ? 'LOG RUN' : 'START WORKOUT'}
+                  </button>
                 </div>
               </div>
             )
           })()}
+
+          {/* No session left today — rest day, or today's already trained */}
+          {restInfo && (
+            <div style={{ padding: '0 20px', marginBottom: 16 }}>
+              <button
+                style={{ all: 'unset', cursor: 'pointer', display: 'block', width: '100%', boxSizing: 'border-box' }}
+                onClick={() => navigate(restInfo.weekHref)}
+              >
+                <div className="card card-tight" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div style={{ fontSize: 22 }}>{restInfo.doneToday ? '✅' : '😴'}</div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="t-eyebrow" style={{ fontSize: 9, marginBottom: 2 }}>
+                      {restInfo.doneToday ? 'DONE TODAY' : 'REST DAY'}
+                    </div>
+                    <div style={{ fontSize: 13, color: 'var(--text-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {restInfo.next ? `ถัดไป: ${restInfo.next.dayOfWeek} · ${restInfo.next.focus}` : 'ครบสัปดาห์นี้แล้ว'}
+                    </div>
+                  </div>
+                  <span className="t-mono" style={{ fontSize: 11, color: 'var(--accent)', flexShrink: 0 }}>WEEK →</span>
+                </div>
+              </button>
+            </div>
+          )}
 
           {/* Stats card */}
           <div style={{ padding: '0 20px', marginBottom: 16 }}>
