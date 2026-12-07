@@ -75,14 +75,32 @@ function mergeMeta(current: ProgramMetaState, programId: string, patch: ProgramM
 
 // Debounce cloud sync of the full program-state blob; coalesces rapid edits
 let stateSyncTimer: ReturnType<typeof setTimeout> | null = null
+function sendStateSnapshot(get: () => ProgramStore) {
+  const { progress, configs, customAccessories, programMeta, programCompletions } = get()
+  // User settings (bio + 1RM) live in useAppStore but share this 1-row blob.
+  const { bio, personalOneRMs } = useAppStore.getState()
+  return syncProgramState({ progress, configs, customAccessories, programMeta, bio, personalOneRMs, programCompletions })
+}
 function queueStateSync(get: () => ProgramStore) {
   if (stateSyncTimer) clearTimeout(stateSyncTimer)
   stateSyncTimer = setTimeout(() => {
-    const { progress, configs, customAccessories, programMeta, programCompletions } = get()
-    // User settings (bio + 1RM) live in useAppStore but share this 1-row blob.
-    const { bio, personalOneRMs } = useAppStore.getState()
-    void syncProgramState({ progress, configs, customAccessories, programMeta, bio, personalOneRMs, programCompletions })
+    stateSyncTimer = null
+    void sendStateSnapshot(get)
   }, 800)
+}
+
+// A debounced sync must never outlive the session it belongs to: fired after
+// sign-out it has no user, gets queued, and lands on the next account.
+export function cancelStateSync() {
+  if (stateSyncTimer) clearTimeout(stateSyncTimer)
+  stateSyncTimer = null
+}
+
+// Send a still-pending debounced sync now, while the session is alive.
+export async function flushStateSync() {
+  if (!stateSyncTimer) return
+  cancelStateSync()
+  await sendStateSnapshot(useProgramStore.getState)
 }
 
 export const useProgramStore = create<ProgramStore>()(

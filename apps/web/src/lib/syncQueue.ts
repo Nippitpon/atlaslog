@@ -21,19 +21,36 @@ type SyncOp =
 // Each entry remembers WHO queued it. At flush time we only write entries that
 // belong to the currently signed-in user, so switching accounts on a shared
 // device can never sync one user's pending ops under another user's account.
-type QueueEntry = { userId: string | null; op: SyncOp }
+// `qid` lets a flush remove exactly the entries it sent, so an op queued while
+// the flush is in flight survives.
+type QueueEntry = { qid: string; userId: string | null; op: SyncOp }
+
+const LAST_USER_KEY = 'atlas:v1:last-user'
+
+function newQid(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
 
 function readQueue(): QueueEntry[] {
   try {
     const raw = localStorage.getItem(QUEUE_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw) as unknown[]
-    return parsed.map(e =>
-      // migrate legacy bare-op entries (pre user-scoping) → unknown owner
-      e && typeof e === 'object' && 'op' in (e as object)
+    let migrated = false
+    const entries = parsed.map(e => {
+      // legacy bare-op entries (pre user-scoping) → unknown owner
+      const entry = e && typeof e === 'object' && 'op' in (e as object)
         ? (e as QueueEntry)
-        : { userId: null, op: e as SyncOp }
-    )
+        : { qid: '', userId: null, op: e as SyncOp }
+      if (entry.qid) return entry
+      migrated = true
+      return { ...entry, qid: newQid() }
+    })
+    // Persist minted qids, or the next read would mint different ones.
+    if (migrated) writeQueue(entries)
+    return entries
   } catch {
     return []
   }
@@ -47,18 +64,73 @@ function writeQueue(entries: QueueEntry[]) {
   }
 }
 
-function enqueue(op: SyncOp, userId: string | null) {
+function lastUser(): string | null {
+  try {
+    return localStorage.getItem(LAST_USER_KEY)
+  } catch {
+    return null
+  }
+}
+
+// Called whenever a user is known to be signed in. Unowned entries (queued
+// while signed out) are handed to the PREVIOUS user — almost always the device
+// owner whose session lapsed — never to whoever happens to sign in next. Only
+// when no user was ever recorded (first run of this code, or a fresh device)
+// does the current user claim them, which matches the old behaviour once.
+export function rememberUser(userId: string) {
+  const prev = lastUser()
   const q = readQueue()
+  if (q.some(e => e.userId === null)) {
+    const owner = prev ?? userId
+    writeQueue(q.map(e => (e.userId === null ? { ...e, userId: owner } : e)))
+  }
+  try {
+    localStorage.setItem(LAST_USER_KEY, userId)
+  } catch {
+    // ignore
+  }
+}
+
+// `userId` null = no session right now; attribute it to the last signed-in user.
+function enqueue(op: SyncOp, userId: string | null) {
+  const owner = userId ?? lastUser()
+  const q = readQueue()
+  const entry: QueueEntry = { qid: newQid(), userId: owner, op }
   // Program state is a full snapshot — only the latest per user matters
   if (op.kind === 'program-state-upsert') {
     writeQueue([
-      ...q.filter(e => !(e.op.kind === 'program-state-upsert' && e.userId === userId)),
-      { userId, op },
+      ...q.filter(e => !(e.op.kind === 'program-state-upsert' && e.userId === owner)),
+      entry,
     ])
   } else {
-    writeQueue([...q, { userId, op }])
+    writeQueue([...q, entry])
   }
 }
+
+// Ops still waiting for this user, oldest first. A cloud load must lay these
+// over what it fetched — the cloud hasn't seen them yet.
+export function pendingOps(userId: string): SyncOp[] {
+  return readQueue().filter(e => e.userId === userId).map(e => e.op)
+}
+
+type PendingKinds = { upsert: SyncOp['kind']; del?: SyncOp['kind'] }
+
+// Replays pending upserts/deletes (in queue order) onto a list fetched from the cloud.
+export function applyPending<T extends { id: string }>(list: T[], ops: SyncOp[], kinds: PendingKinds): T[] {
+  let out = list
+  for (const op of ops) {
+    if (op.kind === kinds.upsert) {
+      const item = op.payload as unknown as T
+      out = out.some(x => x.id === item.id) ? out.map(x => (x.id === item.id ? item : x)) : [item, ...out]
+    } else if (kinds.del && op.kind === kinds.del) {
+      const { id } = op.payload as { id: string }
+      out = out.filter(x => x.id !== id)
+    }
+  }
+  return out
+}
+
+export type { SyncOp }
 
 function sessionRow(session: Session, userId: string) {
   return {
@@ -239,32 +311,32 @@ let flushing = false
 
 export async function flushQueue() {
   if (flushing) return
-  const queued = readQueue()
-  if (queued.length === 0) return
+  if (readQueue().length === 0) return
 
-  const { data }: { data: { user: User | null } } = await supabase.auth.getUser()
-  if (!data.user) return
-
-  const currentId = data.user.id
+  // Claimed before the first await, so a second caller (init + SIGNED_IN fire
+  // together) can't start a parallel flush that sends the same ops again.
   flushing = true
-  const remaining: QueueEntry[] = []
+  const sent = new Set<string>()
   try {
-    for (const entry of queued) {
+    const { data }: { data: { user: User | null } } = await supabase.auth.getUser()
+    if (!data.user) return
+    const currentId = data.user.id
+    rememberUser(currentId)
+    // Re-read: rememberUser may have just assigned owners to unowned entries.
+    for (const entry of readQueue()) {
       // Never write another user's queued op under the current account —
       // keep it so the rightful owner can flush it when they sign in here.
-      // Legacy/unowned entries (userId null) belong to the active user.
-      if (entry.userId && entry.userId !== currentId) {
-        remaining.push(entry)
-        continue
-      }
+      if (entry.userId !== currentId) continue
       try {
         await runOp(entry.op, currentId)
+        sent.add(entry.qid)
       } catch {
-        remaining.push(entry)
+        // stays queued
       }
     }
   } finally {
-    writeQueue(remaining)
+    // Read again rather than writing a stale copy: ops enqueued mid-flush must survive.
+    writeQueue(readQueue().filter(e => !sent.has(e.qid)))
     flushing = false
   }
 }

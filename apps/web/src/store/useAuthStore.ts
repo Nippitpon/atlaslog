@@ -2,13 +2,13 @@ import { create } from 'zustand'
 import type { User, AuthChangeEvent, Session } from '@supabase/supabase-js'
 import type { AppNotification } from '@atlaslog/shared'
 import { supabase } from '../lib/supabase.js'
-import { flushQueue } from '../lib/syncQueue.js'
+import { flushQueue, rememberUser, pendingOps, applyPending } from '../lib/syncQueue.js'
 import { fetchNotifications } from '../lib/notificationsApi.js'
 import { latestOneRMs } from '../lib/oneRM.js'
 import { loginWithUsername, saveUsername, completeForcedPasswordChange } from '../lib/authApi.js'
 import { isEmailIdentifier, normalizeUsername } from '../lib/username.js'
 import { useAppStore } from './useAppStore.js'
-import { useProgramStore } from './useProgramStore.js'
+import { useProgramStore, cancelStateSync, flushStateSync } from './useProgramStore.js'
 
 interface AuthStore {
   user: User | null
@@ -88,6 +88,23 @@ async function fetchAllExercises() {
   return all
 }
 
+// ISO timestamps and YYYY-MM-DD both order correctly as strings.
+function byDateDesc<T extends { date: string }>(list: T[]): T[] {
+  return [...list].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+}
+
+// Push what's queued BEFORE pulling: a load first would overwrite local rows
+// the cloud hasn't received yet (e.g. a workout logged offline).
+async function syncThenLoad(userId: string) {
+  rememberUser(userId)
+  try {
+    await flushQueue()
+  } catch {
+    // whatever didn't send stays queued and is overlaid by loadUserData
+  }
+  await loadUserData(userId)
+}
+
 async function loadUserData(userId: string) {
   const [sessionsRes, programsRes, stateRes, bodyRes, runsRes, oneRmRes, exRes, dbExRes] = await Promise.all([
     supabase.from('sessions').select('*').eq('user_id', userId).order('date', { ascending: false }),
@@ -100,8 +117,12 @@ async function loadUserData(userId: string) {
     // Library dataset (Phase 6): paginated (PostgREST caps at 1000 rows/request).
     fetchAllExercises(),
   ])
+  // Whatever the flush before this load couldn't send. The cloud rows don't
+  // include it yet, so it is laid back over them instead of being wiped.
+  const pending = pendingOps(userId)
+  const hasPendingState = pending.some(op => op.kind === 'program-state-upsert')
   if (sessionsRes.data) {
-    useAppStore.getState().setHistory(
+    useAppStore.getState().setHistory(byDateDesc(applyPending(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (sessionsRes.data as any[]).map(r => ({
         id: r.id,
@@ -112,16 +133,20 @@ async function loadUserData(userId: string) {
         volume: r.volume,
         setCount: r.set_count,
         exercises: r.exercises,
-      }))
-    )
+      })),
+      pending, { upsert: 'session-upsert' },
+    )))
   }
   if (programsRes.data) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    useProgramStore.getState().setCustomPrograms((programsRes.data as any[]).map(r => r.program))
+    useProgramStore.getState().setCustomPrograms(applyPending(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (programsRes.data as any[]).map(r => r.program),
+      pending, { upsert: 'program-upsert', del: 'program-delete' },
+    ))
   }
-  // Only overwrite local program state when the cloud actually has a row —
-  // otherwise preserve local edits still pending in the sync queue.
-  if (stateRes.data) {
+  // Only overwrite local program state when the cloud actually has a row, and
+  // the queue holds no newer snapshot — otherwise preserve the local edits.
+  if (stateRes.data && !hasPendingState) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const s = stateRes.data as any
     useProgramStore.getState().setProgramState({
@@ -135,7 +160,7 @@ async function loadUserData(userId: string) {
     if (s.personal_one_rms) useAppStore.setState({ personalOneRMs: s.personal_one_rms })
   }
   if (bodyRes.data) {
-    useAppStore.getState().setBodyMetrics(
+    useAppStore.getState().setBodyMetrics(byDateDesc(applyPending(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (bodyRes.data as any[]).map(r => ({
         id: r.id,
@@ -143,11 +168,12 @@ async function loadUserData(userId: string) {
         weightKg: r.weight_kg,
         skeletalMuscleKg: r.skeletal_muscle_kg ?? undefined,
         bodyFatPct: r.body_fat_pct ?? undefined,
-      }))
-    )
+      })),
+      pending, { upsert: 'body-metric-upsert', del: 'body-metric-delete' },
+    )))
   }
   if (runsRes.data) {
-    useAppStore.getState().setRuns(
+    useAppStore.getState().setRuns(byDateDesc(applyPending(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (runsRes.data as any[]).map(r => ({
         id: r.id,
@@ -156,11 +182,12 @@ async function loadUserData(userId: string) {
         durationMin: r.duration_min,
         note: r.note ?? undefined,
         dayRef: r.day_ref ?? undefined,
-      }))
-    )
+      })),
+      pending, { upsert: 'run-upsert', del: 'run-delete' },
+    )))
   }
   if (oneRmRes.data) {
-    useAppStore.getState().setOneRMHistory(
+    useAppStore.getState().setOneRMHistory(byDateDesc(applyPending(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (oneRmRes.data as any[]).map(r => ({
         id: r.id,
@@ -169,8 +196,9 @@ async function loadUserData(userId: string) {
         weightKg: r.weight_kg,
         source: r.source ?? undefined,
         note: r.note ?? undefined,
-      }))
-    )
+      })),
+      pending, { upsert: 'one-rm-upsert', del: 'one-rm-delete' },
+    )))
     // The dated log outranks the undated program_state blob. setState (not the
     // action) so this can't bounce back out through syncSettings().
     const hist = useAppStore.getState().oneRMHistory
@@ -181,15 +209,16 @@ async function loadUserData(userId: string) {
     }
   }
   if (exRes.data) {
-    useAppStore.getState().setCustomExercises(
+    useAppStore.getState().setCustomExercises(applyPending(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (exRes.data as any[]).map(r => ({
         id: r.id,
         name: r.name,
         group: r.muscle_group,
         equipment: r.equipment ?? '',
-      }))
-    )
+      })),
+      pending, { upsert: 'exercise-upsert', del: 'exercise-delete' },
+    ))
   }
   if (dbExRes.length) {
     useAppStore.getState().setDbExercises(
@@ -242,8 +271,7 @@ export const useAuthStore = create<AuthStore>()((set) => {
       set({ user: data.session?.user ?? null, initialized: true })
       const u = data.session?.user
       if (u) {
-        loadUserData(u.id)
-        void flushQueue()
+        void syncThenLoad(u.id)
         applyProfile(u.id)
         fetchNotifications(u.id).then(notifications => set({ notifications })).catch(() => {})
       } else {
@@ -255,12 +283,14 @@ export const useAuthStore = create<AuthStore>()((set) => {
       if (event === 'SIGNED_IN' && session?.user) {
         const u = session.user
         set({ roleLoaded: false })
-        loadUserData(u.id)
-        void flushQueue()
+        void syncThenLoad(u.id)
         applyProfile(u.id)
         fetchNotifications(u.id).then(notifications => set({ notifications })).catch(() => {})
       }
-      if (event === 'SIGNED_OUT') set({ ...SIGNED_OUT_STATE, notifications: [], roleLoaded: true })
+      if (event === 'SIGNED_OUT') {
+        cancelStateSync()
+        set({ ...SIGNED_OUT_STATE, notifications: [], roleLoaded: true })
+      }
     })
     window.addEventListener('online', () => { void flushQueue() })
   },
@@ -284,6 +314,12 @@ export const useAuthStore = create<AuthStore>()((set) => {
   },
 
   signOut: async () => {
+    try {
+      await flushStateSync()
+    } catch {
+      // never block sign-out on the network
+    }
+    cancelStateSync()
     await supabase.auth.signOut()
     set({ ...SIGNED_OUT_STATE, notifications: [] })
   },
