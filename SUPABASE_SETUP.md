@@ -473,6 +473,21 @@ alter table public.program_state
 
 - RLS เดิมครอบแล้ว: เจ้าของ `for all` · โค้ช `coach reads athlete program state` (select ทั้งแถว) → ไม่ต้องเพิ่ม policy
 
+## 2n. Coach อ่าน runs ของลูกศิษย์ — Level/Achievements ฝั่งโค้ช (รอบ 88) (2026-12-07)
+
+> หน้า Athlete (coach view) คำนวณ Level/EXP/Achievements จากข้อมูลของลูกศิษย์ ซึ่งต้องใช้ `runs` ด้วย
+> เดิม `runs` มีแค่ `own runs` → โค้ชได้ `[]` เงียบ ๆ (RLS ไม่ error) → หมวด Hybrid / EXP จากการวิ่งเป็น 0
+> ✅ **รันบน production แล้ว 2026-12-07** · ถ้าไม่รัน แอปไม่พัง แค่ฝั่งโค้ชไม่เห็นการวิ่ง
+
+```sql
+-- โค้ชอ่าน runs ของลูกศิษย์ที่ active (pattern เดียวกับ body_metrics ใน 2h)
+create policy "coach reads athlete runs" on public.runs for select using (
+  user_id in (select athlete_id from public.coach_athlete
+              where coach_id = auth.uid() and status = 'active'));
+```
+
+เช็ค: `select policyname, cmd from pg_policies where tablename = 'runs';` → ต้องมี `own runs` (ALL) + `coach reads athlete runs` (SELECT)
+
 ## 3. Get API Keys
 
 ไปที่ **Settings → API**:
