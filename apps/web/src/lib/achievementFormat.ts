@@ -44,3 +44,14 @@ export function progressToNext(a: AchievementProgress): number {
   if (specOf(a.id)?.lowerIsBetter) return a.value > 0 ? Math.min(1, a.nextTarget / a.value) : 0
   return Math.max(0, Math.min(1, a.value / a.nextTarget))
 }
+
+const stepsOf = (id: string): number => {
+  const t = specOf(id)?.tiers
+  return t === 'special' || !t ? 1 : t.length
+}
+
+// Steps reached / steps available in one category ("3/40" on the tabs).
+export function categoryCount(achievements: AchievementProgress[], c: AchievementCategory): { got: number; all: number } {
+  const items = achievements.filter(a => a.category === c)
+  return { got: items.reduce((s, a) => s + a.unlockedIds.length, 0), all: items.reduce((s, a) => s + stepsOf(a.id), 0) }
+}

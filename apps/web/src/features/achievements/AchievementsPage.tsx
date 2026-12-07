@@ -5,7 +5,7 @@ import { useAchievements } from '../../hooks/useAchievements.js'
 import { useAuthStore } from '../../store/useAuthStore.js'
 import { ACHIEVEMENT_SPECS, TIER_EXP } from '../../lib/achievementConfig.js'
 import {
-  CATEGORY_LABEL, CATEGORY_UNLOCK_HINT, TIER_COLOR, TIER_LABEL, formatAchValue, progressToNext, specOf,
+  CATEGORY_LABEL, CATEGORY_UNLOCK_HINT, TIER_COLOR, TIER_LABEL, categoryCount, formatAchValue, progressToNext, specOf,
 } from '../../lib/achievementFormat.js'
 import { tierOfId } from '../../lib/achievementSeen.js'
 import { IconCheck, IconChevronLeft, IconLock } from '../../components/icons/index.js'
@@ -13,11 +13,6 @@ import { LevelHeroCard } from './LevelHeroCard.js'
 
 const CATEGORIES: AchievementCategory[] = ['fitness', 'powerlifting', 'hybrid']
 const LADDER = ['bronze', 'silver', 'gold', 'platinum'] as const
-
-const stepsOf = (id: string): number => {
-  const t = specOf(id)?.tiers
-  return t === 'special' || !t ? 1 : t.length
-}
 
 export function AchievementsPage() {
   const navigate = useNavigate()
@@ -34,10 +29,7 @@ export function AchievementsPage() {
 
   const list = achievements.filter(a => a.category === tab)
   const locked = !categories.has(tab)
-  const countFor = (c: AchievementCategory) => {
-    const items = achievements.filter(a => a.category === c)
-    return { got: items.reduce((s, a) => s + a.unlockedIds.length, 0), all: items.reduce((s, a) => s + stepsOf(a.id), 0) }
-  }
+  const countFor = (c: AchievementCategory) => categoryCount(achievements, c)
 
   return (
     <div className="atlas-screen screen-enter screen-wide">
@@ -107,7 +99,8 @@ export function AchievementsPage() {
   )
 }
 
-function AchievementCard({ a, onWeigh }: { a: AchievementProgress; onWeigh: () => void }) {
+// `onWeigh` omitted = read-only (coach view): the bodyweight hint is plain text.
+export function AchievementCard({ a, onWeigh }: { a: AchievementProgress; onWeigh?: () => void }) {
   const spec = specOf(a.id)
   const special = spec?.tiers === 'special'
   const reached = new Set(a.unlockedIds.map(tierOfId))
@@ -115,7 +108,7 @@ function AchievementCard({ a, onWeigh }: { a: AchievementProgress; onWeigh: () =
   const pct = progressToNext(a) * 100
 
   let status: string
-  if (a.lock === 'needs-bodyweight') status = 'ล็อก · ชั่งน้ำหนักใน Body เพื่อปลดล็อก'
+  if (a.lock === 'needs-bodyweight') status = onWeigh ? 'ล็อก · ชั่งน้ำหนักใน Body เพื่อปลดล็อก' : 'ล็อก · ยังไม่เคยบันทึกน้ำหนักตัว'
   else if (special) status = a.tier ? 'ปลดล็อกแล้ว' : 'ยังไม่ปลดล็อก'
   else if (a.value == null) status = '—'
   else if (spec?.lowerIsBetter && a.value === 0) status = `ยังไม่มีการวิ่ง ≥ 5 km · เป้า ${formatAchValue(a.nextTarget ?? 0, a.unit)} ${a.unit}`
@@ -157,7 +150,7 @@ function AchievementCard({ a, onWeigh }: { a: AchievementProgress; onWeigh: () =
             <div className="micro-fill" style={{ width: `${pct}%`, background: '#ff9f1c' }} />
           </div>
         )}
-        {a.lock === 'needs-bodyweight' ? (
+        {a.lock === 'needs-bodyweight' && onWeigh ? (
           <button onClick={onWeigh} style={{ all: 'unset', cursor: 'pointer', marginTop: 6, fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--accent)' }}>
             {status} →
           </button>

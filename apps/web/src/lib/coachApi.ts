@@ -1,4 +1,7 @@
-import type { AthleteSummary, Session, StructuredProgram, BodyMetricEntry, UserBio, ProgramOneRMs } from '@atlaslog/shared'
+import type {
+  AthleteSummary, Session, StructuredProgram, BodyMetricEntry, UserBio, ProgramOneRMs, RunEntry, OneRMEntry,
+  ProgramProgressState, ProgramCompletion,
+} from '@atlaslog/shared'
 import { supabase } from './supabase.js'
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
@@ -89,16 +92,64 @@ export async function getAthleteBodyMetrics(athleteId: string): Promise<BodyMetr
   }))
 }
 
-// Athlete bio + 1RM from their program_state row (coach-read via RLS).
-export async function getAthleteState(athleteId: string):
-  Promise<{ bio: UserBio; personalOneRMs: ProgramOneRMs | null }> {
+export async function getAthleteRuns(athleteId: string): Promise<RunEntry[]> {
+  const { data, error } = await supabase
+    .from('runs')
+    .select('*')
+    .eq('user_id', athleteId)
+    .order('date', { ascending: false })
+  if (error) throw new Error(error.message)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (data as any[]).map(r => ({
+    id: r.id,
+    date: r.date,
+    distanceKm: r.distance_km,
+    durationMin: r.duration_min,
+    note: r.note ?? undefined,
+    dayRef: r.day_ref ?? undefined,
+  }))
+}
+
+export async function getAthleteOneRMs(athleteId: string): Promise<OneRMEntry[]> {
+  const { data, error } = await supabase
+    .from('one_rm_records')
+    .select('*')
+    .eq('user_id', athleteId)
+    .order('date', { ascending: false })
+  if (error) throw new Error(error.message)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (data as any[]).map(r => ({
+    id: r.id,
+    date: r.date,
+    lift: r.lift,
+    weightKg: r.weight_kg,
+    source: r.source ?? undefined,
+    note: r.note ?? undefined,
+  }))
+}
+
+export interface AthleteState {
+  bio: UserBio
+  personalOneRMs: ProgramOneRMs | null
+  progress: ProgramProgressState
+  completions: ProgramCompletion[]
+}
+
+// Athlete's program_state row (coach-read via RLS): bio, 1RM, and what the
+// achievements engine needs — day progress and the program completion log.
+export async function getAthleteState(athleteId: string): Promise<AthleteState> {
   const { data, error } = await supabase
     .from('program_state')
-    .select('bio, personal_one_rms')
+    .select('bio, personal_one_rms, progress, program_completions')
     .eq('user_id', athleteId)
     .maybeSingle()
   if (error) throw new Error(error.message)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const s = data as any
-  return { bio: s?.bio ?? {}, personalOneRMs: s?.personal_one_rms ?? null }
+  return {
+    bio: s?.bio ?? {},
+    personalOneRMs: s?.personal_one_rms ?? null,
+    progress: s?.progress ?? {},
+    completions: s?.program_completions ?? [],
+  }
 }

@@ -1,10 +1,14 @@
 import { useEffect, useState, useMemo } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import type { Session, StructuredProgram, BodyMetricEntry, UserBio, ProgramOneRMs } from '@atlaslog/shared'
+import type {
+  Session, StructuredProgram, BodyMetricEntry, UserBio, ProgramOneRMs, RunEntry, OneRMEntry,
+  ProgramProgressState, ProgramCompletion,
+} from '@atlaslog/shared'
 import { useAuthStore } from '../../store/useAuthStore.js'
 import { useProgramStore } from '../../store/useProgramStore.js'
 import {
-  getAthleteSessions, getAthletePrograms, getAthleteBodyMetrics, getAthleteState, assignProgram,
+  getAthleteSessions, getAthletePrograms, getAthleteBodyMetrics, getAthleteState, getAthleteRuns, getAthleteOneRMs,
+  assignProgram,
 } from '../../lib/coachApi.js'
 import { programTagText } from '../../lib/programKind.js'
 import { STRUCTURED_PROGRAMS } from '../../lib/twelveWeekProgram.js'
@@ -13,6 +17,8 @@ import { fatMassKg } from '../../lib/bodyMetrics.js'
 import { calcEnergy, ACTIVITY } from '../../lib/energy.js'
 import { IconChevronLeft, IconPlus, IconCheck, IconX } from '../../components/icons/index.js'
 import { MiniBars } from '../../components/charts/MiniBars.js'
+import { buildAchievementsView } from '../../hooks/useAchievements.js'
+import { AthleteAchievements } from './AthleteAchievements.js'
 
 // Volume per calendar week (Sun-start) for the last `weeks` weeks, oldest→newest.
 function weeklyBuckets(sessions: Session[], weeks = 6) {
@@ -41,6 +47,10 @@ export function AthleteDetailPage() {
   const [metrics, setMetrics] = useState<BodyMetricEntry[]>([])
   const [bio, setBioState] = useState<UserBio>({})
   const [oneRMs, setOneRMs] = useState<ProgramOneRMs | null>(null)
+  const [runs, setRuns] = useState<RunEntry[]>([])
+  const [oneRMHistory, setOneRMHistory] = useState<OneRMEntry[]>([])
+  const [progress, setProgress] = useState<ProgramProgressState>({})
+  const [completions, setCompletions] = useState<ProgramCompletion[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [showAssign, setShowAssign] = useState(false)
@@ -58,11 +68,15 @@ export function AthleteDetailPage() {
       getAthletePrograms(athleteId),
       getAthleteBodyMetrics(athleteId),
       getAthleteState(athleteId),
+      getAthleteRuns(athleteId),
+      getAthleteOneRMs(athleteId),
     ])
-      .then(([s, p, m, st]) => {
+      .then(([s, p, m, st, r, o]) => {
         if (!active) return
         setSessions(s); setPrograms(p); setMetrics(m)
         setBioState(st.bio); setOneRMs(st.personalOneRMs)
+        setProgress(st.progress); setCompletions(st.completions)
+        setRuns(r); setOneRMHistory(o)
       })
       .catch(e => { if (active) setError(e instanceof Error ? e.message : String(e)) })
       .finally(() => { if (active) setLoading(false) })
@@ -71,6 +85,12 @@ export function AthleteDetailPage() {
 
   const totalVol = sessions.reduce((s, h) => s + h.volume, 0)
   const totalMin = sessions.reduce((s, h) => s + h.duration, 0)
+
+  // Same engine as the athlete's own /achievements, fed from their synced rows.
+  const achievementsView = useMemo(() => buildAchievementsView({
+    history: sessions, runs, oneRMHistory, bodyMetrics: metrics, progress, completions,
+    programs: [...STRUCTURED_PROGRAMS, ...programs],
+  }), [sessions, runs, oneRMHistory, metrics, progress, completions, programs])
 
   // Strength card visibility: hide only when athlete runs exclusively general programs.
   const isPowerlifting = useMemo(() => {
@@ -161,6 +181,8 @@ export function AthleteDetailPage() {
               </div>
             </div>
           </div>
+
+          <AthleteAchievements view={achievementsView} />
 
           {/* Adherence + weekly volume */}
           <div style={{ padding: '0 20px 20px' }}>
