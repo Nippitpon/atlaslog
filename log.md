@@ -1,8 +1,41 @@
 # Atlaslog — Development Log
 
-> อัปเดตล่าสุด: 2026-12-07 (รอบ 88 — ✅ SHIPPED: Coach เห็น Level/Tier/Achievements ของนักกีฬา · รอบ 89 — ✅ SHIPPED: ปิด 🔴 sync data-loss 4 ตัว · รอบ 85 — ✅ SHIPPED: Program tag + programCompletions · รอบ 86–87 — ✅ SHIPPED: Achievements engine + UI · รอบ 84 — ✅ SHIPPED: History Calendar สรุปรายสัปดาห์ + Top set total · รอบ 83 — ✅ SHIPPED: หน้า 1RM SBD Total + Baseline + Total Log/โน้ต · รอบ 82 — ✅ SHIPPED: Body Composition ใช้ SMM / Body Fat Mass (kg) · รอบ 81 — ✅ SHIPPED: Home ข้ามโปรแกรมที่ Pause · รอบ 80 — ✅ SHIPPED: เพิ่มวันอาทิตย์ (Sun) · รอบ 79 — ✅ SHIPPED: หน้าแก้ไขโปรแกรมแบบรายสัปดาห์ · รอบ 78 — ✅ SHIPPED: แก้ Phase ถูกเขียนทับตอน Edit โปรแกรม · รอบ 77 — ✅ SHIPPED: Import Excel บันทึกเป็น Draft · รอบ 76 — ✅ SHIPPED: Responsive · รอบ 75 — PLANNED: Gamification EXP/Level/Tier)
+> อัปเดตล่าสุด: 2026-12-07 (รอบ 90 — ✅ SHIPPED: Home เน้น Today session + ปุ่ม LV เล็ก · รอบ 88 — ✅ SHIPPED: Coach เห็น Level/Tier/Achievements ของนักกีฬา · รอบ 89 — ✅ SHIPPED: ปิด 🔴 sync data-loss 4 ตัว · รอบ 85 — ✅ SHIPPED: Program tag + programCompletions · รอบ 86–87 — ✅ SHIPPED: Achievements engine + UI · รอบ 84 — ✅ SHIPPED: History Calendar สรุปรายสัปดาห์ + Top set total · รอบ 83 — ✅ SHIPPED: หน้า 1RM SBD Total + Baseline + Total Log/โน้ต · รอบ 82 — ✅ SHIPPED: Body Composition ใช้ SMM / Body Fat Mass (kg) · รอบ 81 — ✅ SHIPPED: Home ข้ามโปรแกรมที่ Pause · รอบ 80 — ✅ SHIPPED: เพิ่มวันอาทิตย์ (Sun) · รอบ 79 — ✅ SHIPPED: หน้าแก้ไขโปรแกรมแบบรายสัปดาห์ · รอบ 78 — ✅ SHIPPED: แก้ Phase ถูกเขียนทับตอน Edit โปรแกรม · รอบ 77 — ✅ SHIPPED: Import Excel บันทึกเป็น Draft · รอบ 76 — ✅ SHIPPED: Responsive · รอบ 75 — PLANNED: Gamification EXP/Level/Tier)
 >
 > 📘 คู่มือ Coaching: `docs/coaching-guide.md`
+
+---
+
+## 2026-12-07 — รอบ 90 (✅ SHIPPED, deploy main `27962c7`): ปรับ layout หน้า Home — Level เป็นปุ่มเล็ก · เน้น Today session
+
+รอบ 87 วาง `LevelHeroCard` ไว้บนสุดของ Home → ของที่ใช้ทุกวันถูกดันลง · ผู้ใช้ขอให้ Home เน้น **Today session + dashboard**
+ส่วน Level ย่อเป็นปุ่มเล็กขวาบน แสดงแค่เลข กดแล้วค่อยไป Achievements · ผู้ใช้เลือกเอง 3 ข้อ: pill "LV n" · การ์ดวันพักเล็ก ๆ · Today เป็นการ์ดหลัก
+
+### ทำอะไร
+- **`features/achievements/LevelPill.tsx` (ใหม่)** — ปุ่ม `LV {exp.level}` สูง 44px เท่า `btn-icon` · พื้น `var(--accent-grad)` · `aria-label="Level n · Achievements"` → `/achievements` · วางข้างกระดิ่งใน header (`display:flex gap 8`)
+- **`DashboardPage.tsx`** — เอา `LevelHeroCard` ออกจาก Home (component ยังใช้ที่ `/achievements` + coach view) · ลบ `heroName` / `username` / `user` ที่ไม่ใช้แล้ว
+- **การ์ด Today = การ์ดหลัก** (`card` แทน `card-tight`) · แถวบน `TODAY'S SESSION` + `{program.name} · W{n}` · ชื่อวัน 22px · ตัดอีโมจิ 🗓️ · รายการท่า logic เดิม (`PREVIEW_ROWS`, `structuredWeight`, label) แค่ตัด indent + ฟอนต์ 12→13 · แถววิ่งบนวันยกคงเดิม · **ปุ่ม `btn-primary` เต็มความกว้าง "▶ START WORKOUT"** (`handleStartToday` เดิม) · วันวิ่งล้วน = การ์ดเดียวกัน ปุ่ม "LOG RUN" → `todayRunHref` · หัวการ์ดยังกดไปหน้า week
+- **การ์ดวันพัก** (`restInfo` memo) — แสดงเมื่อมี `activeProgramInfo` แต่ `todayReminder === null` · วันนี้มี day และ `done` → `✅ DONE TODAY` · นอกนั้น `😴 REST DAY` · บรรทัดสอง `ถัดไป: {Day} · {focus}` / `ครบสัปดาห์นี้แล้ว` · ทั้งการ์ดไปหน้า week
+- **`lib/programStatus.ts` · `nextOpenDay(week, todayShort, statusOf)`** — วันแรก**หลังวันนี้**ตาม `DAY_ORDER` (จ.→อา.) ที่ยังไม่ `isSettled` · ไม่ข้ามสัปดาห์ (สัปดาห์หน้าเป็นงานของ `pickActiveWeek`)
+
+### ผลกระทบ (จัดการแล้ว)
+- ไม่มีโปรแกรม active (paused / upcoming / ไม่มีเลย) → ไม่มีการ์ด today/rest · การ์ด paused/upcoming/CTA เดิมทำงานเหมือนเดิม
+- skipped วันนี้ → นับเป็น REST DAY (ไม่มีหัวแยก)
+- Desktop `.r-cols`: ซ้าย = Today + Stats + 1RM · ขวา = program cards + shortcuts (โครงเดิม)
+
+### verify
+- `pnpm build` ผ่าน · ESLint ผ่าน · `pnpm test` = **391 / 25 files** (+4 `nextOpenDay`: ลำดับ จ.→อา. แม้ days เก็บสลับ · ข้าม done/skipped · อาทิตย์อยู่ท้าย · ไม่คืนวันนี้/วันก่อนหน้า)
+- **e2e dev + Supabase จำลอง** (`context.route`, ไม่แตะบัญชีจริง, วันนี้ = จันทร์) โปรแกรม custom จำลอง 3 แบบ:
+  - วันซ้อม 390/768/1280px: การ์ด Today บนสุด ไม่มี hero · START WORKOUT → `/workout` มีท่าของวัน · หัวการ์ด → `/programs/custom-e2e/week/w1` · แถววิ่ง LOG → `/runs?day=…`
+  - วันวิ่งล้วน → ปุ่ม LOG RUN → `/runs?day=custom-e2e/w1/mon`
+  - วันพัก → `REST DAY · ถัดไป: Tue · Upper Body` · ซ้อมเสร็จแล้ว → `DONE TODAY · ถัดไป: Wed · Upper Body` · ไม่มีโปรแกรม → ไม่มีการ์ด, หน้าไม่แหว่ง
+  - pill `LV n` = เลขบน `/achievements` · กดแล้วไปหน้านั้น · 0 console errors
+  - ⚠️ ทริค e2e: browser profile ของ Playwright MCP **เก็บ localStorage ข้ามรอบ** + หน้าเก่าที่เปิดค้างเขียน store กลับหลัง `localStorage.clear()` → โหลดแรกได้ข้อมูลรอบก่อน (เห็น LV 3 หลอก) · ล้างแล้ว `goto` ใหม่จึงนิ่ง
+- **ยังไม่ได้ดูบนมือถือจริงหลัง deploy**
+
+### ไม่ทำรอบนี้
+- ไม่ข้ามไปหาวันซ้อมของสัปดาห์หน้าในการ์ดวันพัก (ขึ้น "ครบสัปดาห์นี้แล้ว" แทน)
+- ไม่แก้ปัญหาที่เห็นระหว่างทาง (มีมาก่อน): ไอคอน HOME ใน nav ยังไฮไลต์ตอนอยู่หน้า coach · stats card สัปดาห์เริ่ม อา. (`weeklyVolume` / SBD total) ขณะที่โปรแกรมเริ่ม จ.
 
 ---
 
