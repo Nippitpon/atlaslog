@@ -1,8 +1,48 @@
 # Atlaslog — Development Log
 
-> อัปเดตล่าสุด: 2026-12-04 (รอบ 85 — ✅ SHIPPED: Program tag + programCompletions · รอบ 86–87 — ✅ SHIPPED: Achievements engine + UI · รอบ 88 — PLANNED: Coach · รอบ 84 — ✅ SHIPPED: History Calendar สรุปรายสัปดาห์ + Top set total · รอบ 83 — ✅ SHIPPED: หน้า 1RM SBD Total + Baseline + Total Log/โน้ต · รอบ 82 — ✅ SHIPPED: Body Composition ใช้ SMM / Body Fat Mass (kg) · รอบ 81 — ✅ SHIPPED: Home ข้ามโปรแกรมที่ Pause · รอบ 80 — ✅ SHIPPED: เพิ่มวันอาทิตย์ (Sun) · รอบ 79 — ✅ SHIPPED: หน้าแก้ไขโปรแกรมแบบรายสัปดาห์ · รอบ 78 — ✅ SHIPPED: แก้ Phase ถูกเขียนทับตอน Edit โปรแกรม · รอบ 77 — ✅ SHIPPED: Import Excel บันทึกเป็น Draft · รอบ 76 — ✅ SHIPPED: Responsive · รอบ 75 — PLANNED: Gamification EXP/Level/Tier)
+> อัปเดตล่าสุด: 2026-12-07 (รอบ 89 — ✅ SHIPPED: ปิด 🔴 sync data-loss 4 ตัว · รอบ 85 — ✅ SHIPPED: Program tag + programCompletions · รอบ 86–87 — ✅ SHIPPED: Achievements engine + UI · รอบ 88 — PLANNED: Coach · รอบ 84 — ✅ SHIPPED: History Calendar สรุปรายสัปดาห์ + Top set total · รอบ 83 — ✅ SHIPPED: หน้า 1RM SBD Total + Baseline + Total Log/โน้ต · รอบ 82 — ✅ SHIPPED: Body Composition ใช้ SMM / Body Fat Mass (kg) · รอบ 81 — ✅ SHIPPED: Home ข้ามโปรแกรมที่ Pause · รอบ 80 — ✅ SHIPPED: เพิ่มวันอาทิตย์ (Sun) · รอบ 79 — ✅ SHIPPED: หน้าแก้ไขโปรแกรมแบบรายสัปดาห์ · รอบ 78 — ✅ SHIPPED: แก้ Phase ถูกเขียนทับตอน Edit โปรแกรม · รอบ 77 — ✅ SHIPPED: Import Excel บันทึกเป็น Draft · รอบ 76 — ✅ SHIPPED: Responsive · รอบ 75 — PLANNED: Gamification EXP/Level/Tier)
 >
 > 📘 คู่มือ Coaching: `docs/coaching-guide.md`
+
+---
+
+## 2026-12-07 — รอบ 89 (✅ SHIPPED, deploy main `500cd50`): ปิด 🔴 sync data-loss 4 ตัว
+
+ปิดข้อ 🔴 ในตาราง `📌 งานค้าง` (เปิดมาตั้งแต่รอบ 30, 2026-07-13) · re-verify กับโค้ดก่อนลงมือแล้ว ทั้ง 4 ตัวยังเปิดจริง ·
+frontend ล้วน **ไม่แตะ schema / ไม่ต้องรัน SQL** (upsert/delete ตาม `id` อยู่แล้ว ส่งซ้ำไม่เพี้ยน)
+
+### ทำอะไร
+- **(a) op ที่ enqueue ระหว่าง flush หาย** — `lib/syncQueue.ts` · `QueueEntry` มี `qid` (`crypto.randomUUID`) · entry เก่าที่ไม่มี `qid` ได้ id ใหม่แล้ว**เขียนกลับทันที** (ไม่งั้นอ่านรอบถัดไปได้ id คนละตัว) · จบ flush = อ่านคิวจริงอีกรอบแล้วลบเฉพาะ `qid` ที่ส่งสำเร็จ แทน `writeQueue(remaining)` ทับทั้งก้อน
+- **(b) op ตอนไม่มี session ไปโผล่บัญชีคนถัดไป** — เก็บ `atlas:v1:last-user` (`rememberUser()` เรียกตอน sign-in + ใน `flushQueue`) · `enqueue(op, null)` → ใช้ `lastUser()` แทน (13 call site ไม่ต้องแก้) · flush ส่งเฉพาะ `userId === currentId` · entry `null` ค้างเก่า → **ยกให้ user คนก่อนหน้า** ถ้ามี, ถ้าไม่เคยมีใครถูกบันทึก (รันโค้ดนี้ครั้งแรก/เครื่องใหม่) → คนที่ login อยู่รับไป 1 ครั้ง (= พฤติกรรมเดิม) · เลือกทางนี้แทนการทิ้ง เพราะเกือบทั้งหมดคือ session หลุดของเจ้าของเครื่อง
+- **(c) debounce timer ยิงหลัง sign-out** — `store/useProgramStore.ts` · แยก `sendStateSnapshot()` + export `cancelStateSync()` / `flushStateSync()` · `signOut()` = ส่ง snapshot ที่ค้าง**ทันทีก่อน** logout (ตอน session ยังอยู่) แล้ว cancel · handler `SIGNED_OUT` ก็ cancel (token หมดอายุ / logout แท็บอื่น)
+- **(d) load ทับข้อมูลที่ยังไม่ขึ้น cloud** — `store/useAuthStore.ts` · `syncThenLoad()` = `rememberUser` → `await flushQueue()` → `await loadUserData()` (เดิมยิงพร้อมกันไม่ await) · หลัง fetch: `pendingOps(userId)` + `applyPending()` ซ้อน op ที่ยังค้างทับของ cloud ทุก collection (sessions · custom_programs · body_metrics · runs · one_rm_records · custom_exercises; upsert แทน/เพิ่มตาม id, delete ตัดออก, ตามลำดับคิว) + `byDateDesc` · มี `program-state-upsert` ค้าง → ไม่เอา `program_state` / bio / personal 1RM จาก cloud มาทับ · `dataLoadedFor` ยัง set ท้าย `loadUserData` = หลัง overlay แล้ว (toast รอบ 87 ไม่เด้งจากข้อมูลครึ่ง ๆ)
+- **เพิ่มจาก e2e:** `flushing = true` ย้ายไป**ก่อน** `await getUser()` — เดิม `init()` + `SIGNED_IN` เรียก flush พร้อมกันแล้วผ่าน guard ทั้งคู่ → POST ซ้ำ 2 รอบ (ไม่เสียหายเพราะ upsert แต่เปลือง)
+
+### ผลกระทบ (จัดการแล้ว)
+- flush ที่กำลังวิ่งอยู่ (เช่นจาก event `online`) → `await flushQueue()` ใน `syncThenLoad` คืนทันที → load ต่อเลย · ไม่หาย เพราะ entry ที่ in-flight ยังอยู่ในคิวจน `finally` → ถูก overlay
+- หน้าแรกหลัง login รอ flush ก่อน → ปกติคิวว่าง = ไม่ต่าง
+
+### verify
+- `pnpm build` ผ่าน · ESLint ผ่าน · `pnpm test` = **383 / 24 files** (+15: `lib/syncQueue.test.ts` 11 · `store/stateSync.test.ts` 4) · ใช้ in-memory `localStorage` จาก `src/test/setup.ts` (stub ทับเองไม่ได้ — `Cannot redefine property`) + `vi.mock('./supabase.js')`
+- mutation check: ใส่ `writeQueue(snapshot)` แบบเก่ากลับ → เทสต์ (a) fail ตามคาด
+- **e2e ในแอปจริง (dev + Playwright) ด้วย Supabase จำลอง** — `context.route(/supabase\.co\//)` ตอบทุก request เอง (fake session ใน `sb-<ref>-auth-token`, ไม่มีอะไรถึงบัญชีจริง) 3 โหมด online / writes-fail / offline:
+  - (d) cloud มี 1 session → writes-fail → Finish → reload: session ใหม่**ยังอยู่**บนจอ + ค้างในคิว · online → reload: POST ก่อน GET, ขึ้น cloud, คิวว่าง
+  - (c) แก้ state แล้ว `signOut()` ทันที → POST `program_state` (user ถูก) **ก่อน** `/auth/v1/logout`, คิวว่าง
+  - (b) session หลุด → `addRun` → entry เป็นของ U1 · U2 login: ไม่ส่ง, U2 ไม่เห็น run · U1 กลับมา: ส่งในชื่อ U1, คิวว่าง
+  - (a) ไม่ได้ทดสอบใน browser (จับจังหวะยาก) — unit test ครอบแล้ว
+  - ⚠️ ทริค e2e: หลัง logout หน้าอยู่ `/login` ซึ่ง**ไม่ mount AppShell → ไม่เรียก `init()`** → reload ไม่ restore session · ต้อง `goto('/')` · state ข้าม `browser_run_code_unsafe` เก็บที่ `page.context().__fake` (globalThis ไม่ persist)
+  - revert expose store ใน `main.tsx` แล้ว (`git diff` ว่าง)
+- **ยังไม่ได้ทดสอบกับ Supabase จริง** — หลัง deploy: DevTools Offline → log เซ็ต + Finish → Online → เซ็ตยังอยู่, `atlas:v1:sync-queue` ว่าง
+
+### ไม่ทำรอบนี้
+- Finish **ตอนออนไลน์** พอดีจังหวะที่กำลังโหลดหลัง login → session หายจากจอจนเปิดแอปครั้งถัดไป (cloud ไม่หาย) — หายากมาก
+- flush ส่ง snapshot `program_state` เก่าที่ค้างคิวทับ snapshot ใหม่ที่ส่งตรงไประหว่าง flush (มีมาก่อน, หายาก)
+- conflict ข้ามเครื่อง (last-write-wins) · local store ไม่ล้างตอนสลับบัญชีถ้า cloud ของบัญชีใหม่ไม่มีแถว `program_state` — นอกขอบเขต
+- ข้อมูลที่อาจผิดไปแล้วใน Supabase จาก (b)/(c) ในอดีต — หาอัตโนมัติไม่ได้ ตรวจรายกรณีถ้ามีคนแจ้ง
+
+### ถัดไป
+- ทดสอบ offline กับ Supabase จริง 1 ครั้งบน production (ยังไม่ได้ทำ)
+- แล้วต่อ **รอบ 88** (coach เห็น Level/Tier — ต้องรัน SQL `coach reads athlete runs` ก่อน)
 
 ---
 
@@ -2639,11 +2679,13 @@ commit `7fcaabe` (fix)
 > 📍 **2026-09-14 (รอบ 50): ปิด 🔴 reps ทศนิยม ไปแล้ว 1 ข้อ** — เหลือเปิดอยู่ **5 ข้อ**
 > (🔴 sync data-loss · 🟡 accessory periodization · 🟡 persist version/migrate · 🟡 totalWeeks · ⚠️ coach edge function)
 > · ข้อที่เหลือ **ยังไม่ได้ re-verify กับโค้ดรอบนี้** เลขบรรทัดยังเป็นของ 2026-09-07
+>
+> 📍 **2026-12-07 (รอบ 89): ปิด 🔴 sync data-loss แล้ว** — เหลือเปิด **4 ข้อ** (🟡 accessory periodization · 🟡 persist version/migrate · 🟡 totalWeeks · ⚠️ coach edge function)
 
 | ระดับ | ข้อ | ผลกระทบถ้าไม่ทำ |
 |---|---|---|
 | ~~🔴~~ | ~~reps ทศนิยมจาก **Create Program** → จอขาว~~ | ✅ **ปิดแล้วรอบ 50** (`2b92157`) — `getRpePct` ปัดเป็นจำนวนเต็ม + กัน `NaN` · `CreateProgramPage` บังคับจำนวนเต็มบวก (sets ด้วย) + `step="1" min="1"` · เทสต์ `rpeTable.test.ts` 13 เคสล็อกไว้ |
-| 🔴 | sync data-loss 4 ตัว | (a) `syncQueue.ts:241` `readQueue()` → `await runOp()` → `:266` `writeQueue(remaining)` ใน `finally` **ทับ op ที่ `enqueue` เข้ามาระหว่าง flush** · `flushing` guard (`:240`) กัน flush ซ้อนได้ แต่ไม่กัน enqueue → log เซ็ตระหว่าง flush = เซ็ตนั้นหลุดจากคิว · (b) 9 จุดเรียก `enqueue(op, null)` (`:167,173,179,185,191,197,203,209`) ตอนไม่มี session แล้ว `:255` ตีความ `userId === null` ว่าเป็นของ user ปัจจุบัน → ไปโผล่บัญชีคนถัดไป · (c) `useProgramStore.ts:58` `stateSyncTimer` เป็น module-level ไม่มีใคร clear ตอน sign-out → ยิงหลัง sign-out ได้ snapshot ว่าง (รวมกับ (b) = ทับ progress คนถัดไป) · (d) `useAuthStore.ts:191-192` และ `:207-208` เรียก `loadUserData(u.id)` **ไม่ await** แล้วยิง `void flushQueue()` ต่อ → แข่งกัน · `setHistory` ที่ `:74` ทับเซ็ตที่ log offline (`[]` ก็ truthy) |
+| ~~🔴~~ | ~~sync data-loss 4 ตัว~~ | ✅ **ปิดแล้วรอบ 89** (2026-12-07, `500cd50`) — (a) ลบเฉพาะ `qid` ที่ส่งสำเร็จ · (b) `atlas:v1:last-user` แทน `null` · (c) `flushStateSync`/`cancelStateSync` ตอน sign-out · (d) `syncThenLoad` + `applyPending` overlay · เทสต์ `syncQueue.test.ts` / `stateSync.test.ts` + e2e Supabase จำลอง |
 | 🟡 | แก้โปรแกรม Excel → periodization ของ **accessory** หาย | `CreateProgramPage.tsx:64` gate ไว้ว่า `programType === 'powerlifting' && weeks.length > 1 && ex.type === 'main'` เท่านั้นที่ได้ `weekly[]` · ตัวที่ไม่เข้าเงื่อนไขไปเจอ `:152` `if (!weekly) return { ...base, id }` = เขียนค่าเดียวกันทุกสัปดาห์ → accessory ที่ pct ไต่รายสัปดาห์ + โปรแกรม `general` (ทั้งโปรแกรม) แบนราบตอนกด Save · และ `:69` หยิบท่าด้วย **ตำแหน่ง** `w.days[di]?.exercises[ei]` → สัปดาห์หลังที่จำนวน/ลำดับท่าไม่เท่ากันจะได้ผิดตัวหรือ `undefined` (กลไกที่ทำให้ "วัน/ท่าที่มีเฉพาะสัปดาห์หลังหาย") |
 | ~~🟡~~ | ~~ลบ custom program ไม่ confirm~~ | ✅ **ปิดแล้วรอบ 37** — เพิ่ม `confirm()` ใน `ProgramsPage` |
 | 🟡 | persist ไม่มี `version`/`migrate` — `persist(` ที่ `useAppStore.ts:56` และ `useProgramStore.ts:70` (grep `version`/`migrate` ไม่เจอในทั้งสองไฟล์) | วันนี้ยังไม่พัง แต่**ใส่ทีหลังไม่ได้** (zustand ถือ state ที่ไม่มี version = version 0) |
