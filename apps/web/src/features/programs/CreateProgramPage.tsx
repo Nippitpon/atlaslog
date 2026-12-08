@@ -16,8 +16,8 @@ import { IconChevronLeft, IconPlus, IconX, IconCheck, IconSearch, IconCopy, Icon
 
 type Visibility = 'private' | 'code' | 'public'
 
-// What ExercisePicker hands back: one row for the selected week, or one row per week.
-type PickResult = { scope: 'week'; row: StructuredExercise } | { scope: 'all'; rows: StructuredExercise[] }
+// What the pickers hand back: rows[i] goes into week index weeks[i].
+type PickResult = { weeks: number[]; rows: StructuredExercise[] }
 
 const WEEKDAYS: StructuredDay['dayOfWeek'][] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
@@ -106,8 +106,7 @@ export function CreateProgramPage() {
 
   const addPicked = (di: number, res: PickResult) => {
     const day = days[di]
-    if (res.scope === 'week') setDrafts(d => addExerciseToWeeks(d, [wk], day.dayOfWeek, res.row))
-    else setDrafts(d => addExerciseToWeeks(d, d.map((_, i) => i), day.dayOfWeek, res.rows, day.focus))
+    setDrafts(d => addExerciseToWeeks(d, res.weeks, day.dayOfWeek, res.rows, day.focus))
   }
 
   const canSave = name.trim().length > 0 && drafts.some(w => w.days.length > 0) && weeksValid
@@ -543,8 +542,7 @@ function RunPicker({ weeks, currentWeek, onPick, onClose }: {
   const [label, setLabel] = useState('')
   const [dist, setDist] = useState('')
   const [dur, setDur] = useState('')
-  const [scope, setScope] = useState<'week' | 'all'>('week')
-  const allWeeks = scope === 'all' && weeks > 1
+  const [sel, setSel] = useState<number[]>([currentWeek])
 
   const confirm = () => {
     const row: StructuredExercise = {
@@ -554,7 +552,7 @@ function RunPicker({ weeks, currentWeek, onPick, onClose }: {
       ...(Number(dist) > 0 ? { distanceKm: round2(Number(dist)) } : {}),
       ...(Number(dur) > 0 ? { durationMin: round2(Number(dur)) } : {}),
     }
-    onPick(allWeeks ? { scope: 'all', rows: Array.from({ length: weeks }, () => ({ ...row })) } : { scope: 'week', row })
+    onPick({ weeks: sel, rows: sel.map(() => ({ ...row })) })
   }
 
   return (
@@ -569,22 +567,7 @@ function RunPicker({ weeks, currentWeek, onPick, onClose }: {
           ตั้งเป้าหมายระยะ/เวลา (ไม่บังคับ) · วันนี้จะแสดงเป็น Running แล้วกดไปหน้า Running
         </p>
 
-        {weeks > 1 && (
-          <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
-            {([['week', `เฉพาะ W${currentWeek + 1}`], ['all', `ทุกสัปดาห์ (${weeks})`]] as const).map(([v, text]) => (
-              <button key={v} onClick={() => setScope(v)} aria-pressed={scope === v}
-                style={{
-                  flex: 1, height: 34, borderRadius: 8, cursor: 'pointer',
-                  border: `1px solid ${scope === v ? 'var(--accent)' : 'var(--border)'}`,
-                  background: scope === v ? 'rgba(var(--accent-rgb),0.12)' : 'var(--surface-2)',
-                  color: scope === v ? 'var(--accent)' : 'var(--text-2)',
-                  fontFamily: 'var(--font-mono)', fontSize: 11, fontWeight: 700,
-                }}>
-                {text}
-              </button>
-            ))}
-          </div>
-        )}
+        <WeekSelector weeks={weeks} currentWeek={currentWeek} value={sel} onChange={setSel} />
 
         <div style={{ marginBottom: 12 }}>
           <div className="t-eyebrow" style={{ fontSize: 9, marginBottom: 4 }}>LABEL (OPT)</div>
@@ -608,8 +591,52 @@ function RunPicker({ weeks, currentWeek, onPick, onClose }: {
         </div>
 
         <button className="btn btn-primary" style={{ width: '100%' }} onClick={confirm}>
-          <IconPlus size={16} /> {allWeeks ? `Add to ${weeks} weeks` : 'Add to Day'}
+          <IconPlus size={16} /> {addLabel(sel)}
         </button>
+      </div>
+    </div>
+  )
+}
+
+const addLabel = (sel: number[]) => (sel.length > 1 ? `Add to ${sel.length} weeks` : `Add to W${sel[0] + 1}`)
+
+const chipStyle = (on: boolean) => ({
+  height: 34, borderRadius: 8, cursor: 'pointer',
+  border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`,
+  background: on ? 'rgba(var(--accent-rgb),0.12)' : 'var(--surface-2)',
+  color: on ? 'var(--accent)' : 'var(--text-2)',
+  fontFamily: 'var(--font-mono)', fontSize: 11, fontWeight: 700,
+}) as const
+
+// Which weeks receive the new row. Never empty: the last selected chip can't be turned off.
+function WeekSelector({ weeks, currentWeek, value, onChange }: {
+  weeks: number
+  currentWeek: number
+  value: number[]
+  onChange: (v: number[]) => void
+}) {
+  if (weeks <= 1) return null
+  const all = value.length === weeks
+  const toggleWeek = (i: number) => {
+    if (value.includes(i)) {
+      if (value.length > 1) onChange(value.filter(w => w !== i))
+    } else onChange([...value, i].sort((a, b) => a - b))
+  }
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <button onClick={() => onChange(all ? [currentWeek] : Array.from({ length: weeks }, (_, i) => i))}
+        aria-pressed={all} style={{ ...chipStyle(all), width: '100%', marginBottom: 6 }}>
+        ทุกสัปดาห์ ({weeks})
+      </button>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(48px, 1fr))', gap: 6 }}>
+        {Array.from({ length: weeks }, (_, i) => {
+          const on = value.includes(i)
+          return (
+            <button key={i} onClick={() => toggleWeek(i)} aria-pressed={on} style={chipStyle(on)}>
+              W{i + 1}
+            </button>
+          )
+        })}
       </div>
     </div>
   )
@@ -651,7 +678,7 @@ function ExercisePicker({ weeks, currentWeek, programType, onPick, onClose }: {
   const [groupFilter, setGroupFilter] = useState('All')
   const [pickedId, setPickedId] = useState('')
   const [type, setType] = useState<'main' | 'accessory'>('accessory')
-  const [scope, setScope] = useState<'week' | 'all'>('week')
+  const [sel, setSel] = useState<number[]>([currentWeek])
   const [label, setLabel] = useState('')
   const [sets, setSets] = useState('3')
   const [reps, setReps] = useState('10')
@@ -665,12 +692,12 @@ function ExercisePicker({ weeks, currentWeek, programType, onPick, onClose }: {
   const [wRpe, setWRpe] = useState<string[]>([])
 
   const isPLMain = programType === 'powerlifting' && type === 'main'
-  // Per-week Set/Rep/% table only when adding a powerlifting main lift to every week.
-  const showWeekly = isPLMain && scope === 'all' && weeks > 1
+  // Per-week Set/Rep/% table only when adding a powerlifting main lift to more than one week.
+  const showWeekly = isPLMain && sel.length > 1
 
   // Reset the config step to defaults (called when going back to the exercise list).
   const resetConfig = () => {
-    setType('accessory'); setScope('week'); setLabel('')
+    setType('accessory'); setSel([currentWeek]); setLabel('')
     setSets('3'); setReps('10'); setRpe(''); setPct('')
     setBasePct(''); setStepPct('')
     setWSets([]); setWReps([]); setWPct([]); setWRpe([])
@@ -680,9 +707,10 @@ function ExercisePicker({ weeks, currentWeek, programType, onPick, onClose }: {
     const b = Number(basePct)
     if (!b) return
     const s = Number(stepPct) || 0
-    setWPct(Array.from({ length: weeks }, (_, i) =>
-      String(Math.max(0, Math.min(110, Math.round((b + s * i) * 10) / 10)))
-    ))
+    // Step counts real weeks from the first selected one, so W1/W3/W5 at 70 +5 → 70/80/90.
+    const next = wPct.length ? [...wPct] : Array.from({ length: weeks }, () => '')
+    for (const wi of sel) next[wi] = String(Math.max(0, Math.min(110, Math.round((b + s * (wi - sel[0])) * 10) / 10)))
+    setWPct(next)
   }
   const editCell = (arr: string[], setArr: (v: string[]) => void, i: number, v: string) => {
     const next = arr.length ? [...arr] : Array.from({ length: weeks }, () => '')
@@ -723,12 +751,10 @@ function ExercisePicker({ weeks, currentWeek, programType, onPick, onClose }: {
       if (baseRpe !== undefined) row.rpe = baseRpe
       const p = isPLMain ? pctToFraction(pct) : undefined
       if (p !== undefined) row.pct = p
-      onPick(scope === 'all' && weeks > 1
-        ? { scope: 'all', rows: Array.from({ length: weeks }, () => ({ ...row })) }
-        : { scope: 'week', row })
+      onPick({ weeks: sel, rows: sel.map(() => ({ ...row })) })
       return
     }
-    const rows = Array.from({ length: weeks }, (_, i) => {
+    const rows = sel.map(i => {
       const row = { ...base }
       row.sets = wholeOr(wSets[i] || sets, base.sets ?? 3)
       row.reps = wholeOr(wReps[i] || reps, typeof base.reps === 'number' ? base.reps : 10)
@@ -738,7 +764,7 @@ function ExercisePicker({ weeks, currentWeek, programType, onPick, onClose }: {
       if (r !== undefined) row.rpe = r
       return row
     })
-    onPick({ scope: 'all', rows })
+    onPick({ weeks: sel, rows })
   }
 
   const toggle = <T extends string>(value: T, current: T, set: (v: T) => void, text: string) => (
@@ -834,12 +860,7 @@ function ExercisePicker({ weeks, currentWeek, programType, onPick, onClose }: {
           </h3>
         </div>
         <div style={{ flex: 1, overflowY: 'auto', marginBottom: 12 }}>
-            {weeks > 1 && (
-              <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
-                {toggle('week', scope, setScope, `เฉพาะ W${currentWeek + 1}`)}
-                {toggle('all', scope, setScope, `ทุกสัปดาห์ (${weeks})`)}
-              </div>
-            )}
+            <WeekSelector weeks={weeks} currentWeek={currentWeek} value={sel} onChange={setSel} />
 
             <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
               {toggle('main', type, setType, 'MAIN')}
@@ -897,15 +918,15 @@ function ExercisePicker({ weeks, currentWeek, programType, onPick, onClose }: {
                     disabled={!basePct} onClick={fillPct}>Fill %</button>
                 </div>
                 <div style={{ overflowX: 'auto' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '26px 1fr 1fr 1fr 1fr', gap: 4, alignItems: 'center', minWidth: 260 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '30px 1fr 1fr 1fr 1fr', gap: 4, alignItems: 'center', minWidth: 260 }}>
                     <div />
                     <div className="t-eyebrow" style={{ fontSize: 8, textAlign: 'center' }}>SET</div>
                     <div className="t-eyebrow" style={{ fontSize: 8, textAlign: 'center' }}>REP</div>
                     <div className="t-eyebrow" style={{ fontSize: 8, textAlign: 'center' }}>%</div>
                     <div className="t-eyebrow" style={{ fontSize: 8, textAlign: 'center' }}>RPE</div>
-                    {Array.from({ length: weeks }, (_, i) => (
+                    {sel.map(i => (
                       <Fragment key={i}>
-                        <div className="t-mono" style={{ fontSize: 9, color: 'var(--muted)', textAlign: 'center' }}>{i + 1}</div>
+                        <div className="t-mono" style={{ fontSize: 9, color: 'var(--muted)', textAlign: 'center' }}>W{i + 1}</div>
                         <input className="input-num tnum" type="number" inputMode="numeric" step="1" min="1" value={wSets[i] ?? ''} placeholder={sets || '—'}
                           onChange={e => editCell(wSets, setWSets, i, e.target.value)} onFocus={e => e.target.select()}
                           style={fieldStyle} />
@@ -930,7 +951,7 @@ function ExercisePicker({ weeks, currentWeek, programType, onPick, onClose }: {
         </div>
 
         <button className="btn btn-primary" style={{ width: '100%', flexShrink: 0 }} onClick={confirm}>
-          <IconPlus size={16} /> {scope === 'all' && weeks > 1 ? `Add to ${weeks} weeks` : 'Add to Day'}
+          <IconPlus size={16} /> {addLabel(sel)}
         </button>
         </>
         )}
