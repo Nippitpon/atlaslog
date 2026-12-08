@@ -1,8 +1,31 @@
 # Atlaslog — Development Log
 
-> อัปเดตล่าสุด: 2026-12-07 (รอบ 90 — ✅ SHIPPED: Home เน้น Today session + ปุ่ม LV เล็ก · รอบ 88 — ✅ SHIPPED: Coach เห็น Level/Tier/Achievements ของนักกีฬา · รอบ 89 — ✅ SHIPPED: ปิด 🔴 sync data-loss 4 ตัว · รอบ 85 — ✅ SHIPPED: Program tag + programCompletions · รอบ 86–87 — ✅ SHIPPED: Achievements engine + UI · รอบ 84 — ✅ SHIPPED: History Calendar สรุปรายสัปดาห์ + Top set total · รอบ 83 — ✅ SHIPPED: หน้า 1RM SBD Total + Baseline + Total Log/โน้ต · รอบ 82 — ✅ SHIPPED: Body Composition ใช้ SMM / Body Fat Mass (kg) · รอบ 81 — ✅ SHIPPED: Home ข้ามโปรแกรมที่ Pause · รอบ 80 — ✅ SHIPPED: เพิ่มวันอาทิตย์ (Sun) · รอบ 79 — ✅ SHIPPED: หน้าแก้ไขโปรแกรมแบบรายสัปดาห์ · รอบ 78 — ✅ SHIPPED: แก้ Phase ถูกเขียนทับตอน Edit โปรแกรม · รอบ 77 — ✅ SHIPPED: Import Excel บันทึกเป็น Draft · รอบ 76 — ✅ SHIPPED: Responsive · รอบ 75 — PLANNED: Gamification EXP/Level/Tier)
+> อัปเดตล่าสุด: 2026-12-08 (รอบ 91 — ✅ SHIPPED: Add Exercise เลือกสัปดาห์ได้เอง W1…Wn · รอบ 90 — ✅ SHIPPED: Home เน้น Today session + ปุ่ม LV เล็ก · รอบ 88 — ✅ SHIPPED: Coach เห็น Level/Tier/Achievements ของนักกีฬา · รอบ 89 — ✅ SHIPPED: ปิด 🔴 sync data-loss 4 ตัว · รอบ 85 — ✅ SHIPPED: Program tag + programCompletions · รอบ 86–87 — ✅ SHIPPED: Achievements engine + UI · รอบ 84 — ✅ SHIPPED: History Calendar สรุปรายสัปดาห์ + Top set total · รอบ 83 — ✅ SHIPPED: หน้า 1RM SBD Total + Baseline + Total Log/โน้ต · รอบ 82 — ✅ SHIPPED: Body Composition ใช้ SMM / Body Fat Mass (kg) · รอบ 81 — ✅ SHIPPED: Home ข้ามโปรแกรมที่ Pause · รอบ 80 — ✅ SHIPPED: เพิ่มวันอาทิตย์ (Sun) · รอบ 79 — ✅ SHIPPED: หน้าแก้ไขโปรแกรมแบบรายสัปดาห์ · รอบ 78 — ✅ SHIPPED: แก้ Phase ถูกเขียนทับตอน Edit โปรแกรม · รอบ 77 — ✅ SHIPPED: Import Excel บันทึกเป็น Draft · รอบ 76 — ✅ SHIPPED: Responsive · รอบ 75 — PLANNED: Gamification EXP/Level/Tier)
 >
 > 📘 คู่มือ Coaching: `docs/coaching-guide.md`
+
+---
+
+## 2026-12-08 — รอบ 91 (✅ SHIPPED, deploy main `618eab9`): Add Exercise / Running เลือกสัปดาห์ได้เอง (W1…Wn + ทุกสัปดาห์)
+
+เดิม sheet Add Exercise / Add Running ในหน้า Create/Edit Program มีแค่ 2 ตัวเลือก `เฉพาะ W{n}` / `ทุกสัปดาห์ (N)` · ผู้ใช้ขอให้เลือกสัปดาห์เองได้หลายสัปดาห์ เช่นโปรแกรม 6 สัปดาห์ เลือก W1, W3, W5 หรือกด "ทุกสัปดาห์" ทีเดียว
+แก้ไฟล์เดียว `features/programs/CreateProgramPage.tsx` · `addExerciseToWeeks()` (`lib/programDraft.ts`) รับ `weekIdxs[]` อยู่แล้ว → ไม่แตะ lib
+
+### ทำอะไร
+- **`PickResult`** → `{ weeks: number[]; rows: StructuredExercise[] }` (rows[i] ลง weeks[i]) · `addPicked` เรียก `addExerciseToWeeks(d, res.weeks, day, res.rows, day.focus)` ทางเดียว
+- **`WeekSelector` (ใหม่, ใช้ร่วม 2 picker)** — ปุ่ม `ทุกสัปดาห์ (N)` เต็มแถว (กด = เลือกครบ · กดซ้ำ = กลับเหลือสัปดาห์ปัจจุบัน) + grid ชิป `W1…WN` toggle ทีละอัน · ชิปสุดท้ายเอาออกไม่ได้ (ไม่มีทางเลือก 0 สัปดาห์) · default = สัปดาห์ที่เปิดอยู่ · ซ่อนถ้า `weeks <= 1` (weekly program)
+- **ExercisePicker** — `showWeekly = isPLMain && sel.length > 1` · ตาราง Set/Rep/%/RPE แสดงเฉพาะแถวสัปดาห์ที่เลือก label `W{n}` (array `wSets/wReps/wPct/wRpe` ยัง index ตามเลขสัปดาห์จริง) · **Fill %** = `base + step × (wi − sel[0])` → นับระยะสัปดาห์จริง (W1/W3/W5 ที่ 70 +5 → 70/80/90) ไม่ใช่ลำดับที่เลือก
+- ปุ่มยืนยัน `Add to W{n}` / `Add to {k} weeks` (เดิม `Add to Day`) · helper `addLabel` + `chipStyle`
+
+### ผลกระทบ (จัดการแล้ว)
+- ส่ง `day.focus` เสมอ → สัปดาห์ที่ยังไม่มีวันนั้นได้วันใหม่ชื่อ focus เดียวกัน (เดิมทำเฉพาะโหมด "ทุกสัปดาห์")
+
+### verify
+- `pnpm build` ผ่าน (163 modules) · ESLint ผ่าน · `pnpm test` 391 / 25 ผ่าน
+- e2e 390px (fake Supabase ผ่าน `context.route`, ไม่มี write ถึงบัญชีจริง) โปรแกรม 6W Powerlifting: Lat Pulldown → W2+W4 เท่านั้น ✅ · ชิปสุดท้ายถอดไม่ได้ ✅ · Back Squat MAIN W1/W3/W5 Fill 70/5 → 3×10·70% / 5×10·80% (แก้ set W3) / 3×10·90% ✅ · "ทุกสัปดาห์" toggle 6 ↔ 1 ✅ · Running 5 km W1+W6 ✅
+
+### ไม่ทำรอบนี้
+- "เพิ่มวันทุกสัปดาห์" (AddDay sheet) ยังเพิ่มทุกสัปดาห์ที่ไม่มีวันนั้น — ไม่ได้ขอ
 
 ---
 
