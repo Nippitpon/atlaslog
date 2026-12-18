@@ -310,6 +310,7 @@ export function WeekDays({ program, week }: { program: StructuredProgram; week: 
       {canEdit && editingDay && (
         <DayEditSheet
           exercises={resolveDayExercises(editingDay, getDayLayout(program.id, week.id, editingDay.id))}
+          programExercises={getDayLayout(program.id, week.id, editingDay.id) ? resolveDayExercises(editingDay, null) : undefined}
           onSave={(exercises) => setDayLayout(program.id, week.id, editingDay.id, exercises)}
           onClose={() => setEditingDayId(null)}
         />

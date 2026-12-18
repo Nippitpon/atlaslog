@@ -8,11 +8,13 @@ import { IconX, IconPlus, IconCheck } from '../../components/icons/index.js'
 interface Props {
   // Full ordered day: main rows are reorderable but not removable, accessories are both.
   exercises: StructuredExercise[]
+  // The day exactly as the program has it — offered as a reset when a saved layout overrides it.
+  programExercises?: StructuredExercise[]
   onSave: (exercises: StructuredExercise[]) => void
   onClose: () => void
 }
 
-export function DayEditSheet({ exercises, onSave, onClose }: Props) {
+export function DayEditSheet({ exercises, programExercises, onSave, onClose }: Props) {
   const [list, setList] = useState<StructuredExercise[]>(exercises)
   const [showPicker, setShowPicker] = useState(false)
   const [pickingSets, setPickingSets] = useState('3')
@@ -128,6 +130,15 @@ export function DayEditSheet({ exercises, onSave, onClose }: Props) {
             >
               <IconPlus size={16} /> Add Exercise
             </button>
+            {programExercises && (
+              <button
+                className="btn btn-secondary"
+                style={{ width: '100%', marginBottom: 10 }}
+                onClick={() => setList(programExercises)}
+              >
+                รีเซ็ตตามโปรแกรม
+              </button>
+            )}
             <button
               className="btn btn-primary"
               style={{ width: '100%' }}

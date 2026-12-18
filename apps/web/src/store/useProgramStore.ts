@@ -4,7 +4,7 @@ import type { DayStatus, ProgramCompletion, ProgramProgressState, ProgramConfig,
 import { syncProgramUpsert, syncProgramDelete, syncProgramState } from '../lib/syncQueue.js'
 import { isProgramComplete, resolveDayRef } from '../lib/programStatus.js'
 import { makeCompletion, missingCompletions } from '../lib/programKind.js'
-import { resolveDayExercises } from '../lib/dayLayout.js'
+import { reconcileDayLayout, resolveDayExercises } from '../lib/dayLayout.js'
 import { programEndDate } from '../lib/utils.js'
 import { STRUCTURED_PROGRAMS } from '../lib/twelveWeekProgram.js'
 import { useAppStore } from './useAppStore.js'
@@ -321,6 +321,27 @@ export const useProgramStore = create<ProgramStore>()(
           if (progress[program.id]) progress[program.id] = pruneNested(progress[program.id])!
           const customAccessories = { ...state.customAccessories }
           if (customAccessories[program.id]) customAccessories[program.id] = pruneNested(customAccessories[program.id])!
+
+          // A day the user re-laid-out on the week page keeps a full stored list that
+          // overrides the program — merge the edit into it or the edit never shows.
+          const oldProgram = state.customPrograms.find(p => p.id === program.id)
+          const layouts = customAccessories[program.id]
+          if (oldProgram && layouts) {
+            const nextLayouts: typeof layouts = {}
+            for (const [weekId, byDay] of Object.entries(layouts)) {
+              const oldWeek = oldProgram.weeks.find(w => w.id === weekId)
+              const newWeek = program.weeks.find(w => w.id === weekId)
+              nextLayouts[weekId] = { ...byDay }
+              for (const [dayId, stored] of Object.entries(byDay)) {
+                const oldDay = oldWeek?.days.find(d => d.id === dayId)
+                const newDay = newWeek?.days.find(d => d.id === dayId)
+                if (!oldDay || !newDay) continue
+                if (JSON.stringify(oldDay.exercises) === JSON.stringify(newDay.exercises)) continue
+                nextLayouts[weekId][dayId] = reconcileDayLayout(oldDay, newDay, stored) ?? stored
+              }
+            }
+            customAccessories[program.id] = nextLayouts
+          }
 
           // Recompute endDate from the new week count (keep startDate + 1RM);
           // drop config entirely if the program became a weekly routine.
