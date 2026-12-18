@@ -1,8 +1,34 @@
 # Atlaslog — Development Log
 
-> อัปเดตล่าสุด: 2026-12-08 (รอบ 91 — ✅ SHIPPED: Add Exercise เลือกสัปดาห์ได้เอง W1…Wn · รอบ 90 — ✅ SHIPPED: Home เน้น Today session + ปุ่ม LV เล็ก · รอบ 88 — ✅ SHIPPED: Coach เห็น Level/Tier/Achievements ของนักกีฬา · รอบ 89 — ✅ SHIPPED: ปิด 🔴 sync data-loss 4 ตัว · รอบ 85 — ✅ SHIPPED: Program tag + programCompletions · รอบ 86–87 — ✅ SHIPPED: Achievements engine + UI · รอบ 84 — ✅ SHIPPED: History Calendar สรุปรายสัปดาห์ + Top set total · รอบ 83 — ✅ SHIPPED: หน้า 1RM SBD Total + Baseline + Total Log/โน้ต · รอบ 82 — ✅ SHIPPED: Body Composition ใช้ SMM / Body Fat Mass (kg) · รอบ 81 — ✅ SHIPPED: Home ข้ามโปรแกรมที่ Pause · รอบ 80 — ✅ SHIPPED: เพิ่มวันอาทิตย์ (Sun) · รอบ 79 — ✅ SHIPPED: หน้าแก้ไขโปรแกรมแบบรายสัปดาห์ · รอบ 78 — ✅ SHIPPED: แก้ Phase ถูกเขียนทับตอน Edit โปรแกรม · รอบ 77 — ✅ SHIPPED: Import Excel บันทึกเป็น Draft · รอบ 76 — ✅ SHIPPED: Responsive · รอบ 75 — PLANNED: Gamification EXP/Level/Tier)
+> อัปเดตล่าสุด: 2026-12-18 (รอบ 92 — ✅ SHIPPED: แก้ Edit Program ไม่ขึ้นในวันที่มี layout · รอบ 91 — ✅ SHIPPED: Add Exercise เลือกสัปดาห์ได้เอง W1…Wn · รอบ 90 — ✅ SHIPPED: Home เน้น Today session + ปุ่ม LV เล็ก · รอบ 88 — ✅ SHIPPED: Coach เห็น Level/Tier/Achievements ของนักกีฬา · รอบ 89 — ✅ SHIPPED: ปิด 🔴 sync data-loss 4 ตัว · รอบ 85 — ✅ SHIPPED: Program tag + programCompletions · รอบ 86–87 — ✅ SHIPPED: Achievements engine + UI · รอบ 84 — ✅ SHIPPED: History Calendar สรุปรายสัปดาห์ + Top set total · รอบ 83 — ✅ SHIPPED: หน้า 1RM SBD Total + Baseline + Total Log/โน้ต · รอบ 82 — ✅ SHIPPED: Body Composition ใช้ SMM / Body Fat Mass (kg) · รอบ 81 — ✅ SHIPPED: Home ข้ามโปรแกรมที่ Pause · รอบ 80 — ✅ SHIPPED: เพิ่มวันอาทิตย์ (Sun) · รอบ 79 — ✅ SHIPPED: หน้าแก้ไขโปรแกรมแบบรายสัปดาห์ · รอบ 78 — ✅ SHIPPED: แก้ Phase ถูกเขียนทับตอน Edit โปรแกรม · รอบ 77 — ✅ SHIPPED: Import Excel บันทึกเป็น Draft · รอบ 76 — ✅ SHIPPED: Responsive · รอบ 75 — PLANNED: Gamification EXP/Level/Tier)
 >
 > 📘 คู่มือ Coaching: `docs/coaching-guide.md`
+
+---
+
+## 2026-12-18 — รอบ 92 (✅ SHIPPED, deploy main `8597a9c`): แก้ Edit Program แล้วหน้า week ไม่เปลี่ยน (วันที่มี layout ของวัน)
+
+ผู้ใช้แก้ week 5 ใน Edit Program แล้ว บันทึกสำเร็จ (หน้า edit เห็นค่าใหม่) แต่หน้า week ยังแสดงของเดิม
+สาเหตุ: วันที่เคยกด Edit จากหน้า week (`DayEditSheet`) มี layout ทั้งวันเก็บใน `customAccessories[program][week][day]` และ `resolveDayExercises()` ยึด layout นั้นเป็นหลัก ท่า main จึงเปลี่ยนตาม (อ่านสดจากโปรแกรมเสมอ) แต่ accessory ที่ **เพิ่ม** ใน editor ไม่ขึ้น · ที่ **ลบ** ยังค้าง · ที่ **เปลี่ยนท่า** ยังแสดงแบบเก่า · `updateCustomProgram` เดิม prune เฉพาะวันที่ถูกลบทั้งวัน
+ผู้ใช้เลือกแบบ **Merge** (ไม่ใช่ reset layout ทิ้ง)
+
+### ทำอะไร
+- `lib/dayLayout.ts` → `reconcileDayLayout(oldDay, newDay, stored)` (pure): จับคู่แถวเก่า→ใหม่ด้วย `id` จริงก่อน แถวไม่มี id ใช้ `sameRow` · เดิน `stored` ตามลำดับ: แถวที่มาจากโปรแกรมเก่า → แทนด้วยแถวใหม่ (หรือทิ้งถ้า editor ลบ) · แถวที่ผู้ใช้เพิ่มเอง (`ax…`) คงไว้ · แถวใหม่ใน editor แทรกต่อจากเพื่อนบ้านในโปรแกรม · payload legacy (ไม่มี main) แปลงผ่าน `resolveDayExercises` ก่อน
+- `store/useProgramStore.ts` `updateCustomProgram`: หลัง `pruneNested` ไล่ทุก layout ของโปรแกรม → merge เฉพาะวันที่ `exercises` เปลี่ยน (JSON compare) วันอื่นไม่แตะ
+- `DayEditSheet.tsx` + `WeekDays.tsx`: ปุ่ม **รีเซ็ตตามโปรแกรม** (prop `programExercises`) โชว์เฉพาะวันที่มี layout → ใช้กู้วันที่ค้างอยู่แล้วก่อน fix (re-save ใน editor ไม่ช่วยเพราะไม่มี diff)
+
+### ผลกระทบ (จัดการแล้ว)
+- แถวโปรแกรมที่ผู้ใช้เคยลบออกจาก layout จะ**ไม่**กลับมาเองหลัง edit (แทรกเฉพาะแถวที่ไม่มีคู่ในโปรแกรมเก่า) — เจอจาก test ระหว่างทำ
+- key ของแถวไม่มี id (`exerciseId|name|i`) index เลื่อนได้ → match ด้วย `sameRow` แทน
+
+### verify
+- `pnpm test` = **400 / 26 files** (+8 ใน `lib/dayLayout.test.ts`, ไฟล์ใหม่ `store/updateProgramLayout.test.ts`) · `pnpm build` ผ่าน · ESLint ผ่าน
+- e2e 390px ด้วย fake Supabase (route ใน Playwright ไม่แตะบัญชีจริง): หน้า week เพิ่ม Leg Curl → Edit Program ลบ RDL / Row 5 sets / เพิ่ม Leg Press → หน้า week ถูกครบ + Leg Curl ยังอยู่ · ปุ่มรีเซ็ตขึ้นเฉพาะวันที่มี layout กดแล้วตรงโปรแกรม · 0 console errors
+- ยังไม่ได้ทดสอบ: ลากเรียงลำดับใน e2e (drag อัตโนมัติไม่ติด — unit test ครอบ) · การ์ด Today บน Home (วันทดสอบเป็นวันพัก แต่ใช้ `resolveDayExercises` ตัวเดียวกัน)
+- ⚠️ ข้อมูลผู้ใช้ week 5 บน prod: ต้องกด "รีเซ็ตตามโปรแกรม" → Save ในวันที่ยังไม่ตรงเอง
+
+### ไม่ทำรอบนี้
+- ไม่ migrate layout ที่ค้างอยู่แล้วอัตโนมัติ — แยกไม่ออกว่าแถวที่หายจาก layout คือผู้ใช้ลบเองหรือ editor เพิ่มทีหลัง → ให้ผู้ใช้กดรีเซ็ตเอง
 
 ---
 
