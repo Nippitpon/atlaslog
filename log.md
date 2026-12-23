@@ -1,8 +1,42 @@
 # Atlaslog — Development Log
 
-> อัปเดตล่าสุด: 2026-12-18 (รอบ 92 — ✅ SHIPPED: แก้ Edit Program ไม่ขึ้นในวันที่มี layout · รอบ 91 — ✅ SHIPPED: Add Exercise เลือกสัปดาห์ได้เอง W1…Wn · รอบ 90 — ✅ SHIPPED: Home เน้น Today session + ปุ่ม LV เล็ก · รอบ 88 — ✅ SHIPPED: Coach เห็น Level/Tier/Achievements ของนักกีฬา · รอบ 89 — ✅ SHIPPED: ปิด 🔴 sync data-loss 4 ตัว · รอบ 85 — ✅ SHIPPED: Program tag + programCompletions · รอบ 86–87 — ✅ SHIPPED: Achievements engine + UI · รอบ 84 — ✅ SHIPPED: History Calendar สรุปรายสัปดาห์ + Top set total · รอบ 83 — ✅ SHIPPED: หน้า 1RM SBD Total + Baseline + Total Log/โน้ต · รอบ 82 — ✅ SHIPPED: Body Composition ใช้ SMM / Body Fat Mass (kg) · รอบ 81 — ✅ SHIPPED: Home ข้ามโปรแกรมที่ Pause · รอบ 80 — ✅ SHIPPED: เพิ่มวันอาทิตย์ (Sun) · รอบ 79 — ✅ SHIPPED: หน้าแก้ไขโปรแกรมแบบรายสัปดาห์ · รอบ 78 — ✅ SHIPPED: แก้ Phase ถูกเขียนทับตอน Edit โปรแกรม · รอบ 77 — ✅ SHIPPED: Import Excel บันทึกเป็น Draft · รอบ 76 — ✅ SHIPPED: Responsive · รอบ 75 — PLANNED: Gamification EXP/Level/Tier)
+> อัปเดตล่าสุด: 2026-12-23 (รอบ 93 — ✅ SHIPPED: เซ็ต ×0 = MISS ไม่นับ + เสนออัปเดต 1RM ตอน Finish · รอบ 92 — ✅ SHIPPED: แก้ Edit Program ไม่ขึ้นในวันที่มี layout · รอบ 91 — ✅ SHIPPED: Add Exercise เลือกสัปดาห์ได้เอง W1…Wn · รอบ 90 — ✅ SHIPPED: Home เน้น Today session + ปุ่ม LV เล็ก · รอบ 88 — ✅ SHIPPED: Coach เห็น Level/Tier/Achievements ของนักกีฬา · รอบ 89 — ✅ SHIPPED: ปิด 🔴 sync data-loss 4 ตัว · รอบ 85 — ✅ SHIPPED: Program tag + programCompletions · รอบ 86–87 — ✅ SHIPPED: Achievements engine + UI · รอบ 84 — ✅ SHIPPED: History Calendar สรุปรายสัปดาห์ + Top set total · รอบ 83 — ✅ SHIPPED: หน้า 1RM SBD Total + Baseline + Total Log/โน้ต · รอบ 82 — ✅ SHIPPED: Body Composition ใช้ SMM / Body Fat Mass (kg) · รอบ 81 — ✅ SHIPPED: Home ข้ามโปรแกรมที่ Pause · รอบ 80 — ✅ SHIPPED: เพิ่มวันอาทิตย์ (Sun) · รอบ 79 — ✅ SHIPPED: หน้าแก้ไขโปรแกรมแบบรายสัปดาห์ · รอบ 78 — ✅ SHIPPED: แก้ Phase ถูกเขียนทับตอน Edit โปรแกรม · รอบ 77 — ✅ SHIPPED: Import Excel บันทึกเป็น Draft · รอบ 76 — ✅ SHIPPED: Responsive · รอบ 75 — PLANNED: Gamification EXP/Level/Tier)
 >
 > 📘 คู่มือ Coaching: `docs/coaching-guide.md`
+
+---
+
+## 2026-12-23 — รอบ 93 (✅ SHIPPED, deploy main `b5ec295`): เซ็ต ×0 = MISS ไม่นับเป็นเซ็ต + ซ้อมยก single ได้ → เสนออัปเดต Personal 1RM ตอน Finish
+
+ผู้ใช้ซ้อม Bench 105×1 แล้วลอง 107.5 ไม่ขึ้น → ใส่ **107.5 × 0** แล้วติ๊ก เพื่อบันทึกว่าลองยกแล้ว แต่ Home **SBD TOTAL (WEEK)** ขึ้น Bench 107.5
+สาเหตุ: `DashboardPage.tsx` เอา max weight จากทุกเซ็ต `done` ไม่เช็ค `r > 0` (การ์ดสัปดาห์ใน History `weekTopSets` กรองอยู่แล้ว → 2 หน้าไม่ตรงกัน)
+ผู้ใช้ขอเพิ่ม: ซ้อมยกได้หนักกว่า 1RM → อัปเดต Personal 1RM · เลือก **ถามตอน Finish (ติ๊กไว้ให้)** + **นับเฉพาะ single จริง** (ไม่ใช้ e1RM) · ×0 **ไม่นับเป็นเซ็ต แต่เก็บใน History**
+
+### ทำอะไร
+- `lib/sessionStats.ts` — `isLiftedSet(s)` = `done && w > 0 && r > 0` (`done` = "ลองยกแล้ว", lifted = "ยกได้") · `liftedSetCount(session)` (มี `exercises` → นับ lifted, ไม่มี → fallback `setCount`) · `pickTopSet` เลือกจาก lifted เท่านั้น (export แล้ว)
+- ×0 ไม่นับ: SBD Total บน Home · TOP marker (`SessionCard`, `SessionDetailPage`) · "ครั้งก่อน" ถ้ามีแต่ miss → แสดง `MISS` · จำนวน sets (`SessionCard` / `SessionDetailPage` / coach `AthleteDetailPage` / `FinishReview`) · `setCount` ที่ save (`useAppStore.finishWorkout` → `set_count`) · EXP ต่อเซ็ต (`exp.ts`) · achievements: `realSessions` (มีแต่ miss = ไม่ใช่วันซ้อม) · `muscleGroupsByWeek` · `pl.self-aware`
+- UI: เซ็ต ×0 แสดง **MISS** สี `--danger` ใน FinishReview / SessionCard / SessionDetailPage
+- `lib/oneRM.ts` → `trainingOneRMCandidates(exercises, personalOneRMs)` (pure): ต่อท่า S/B/D (`SBD_IDS`) เอา single หนักสุดที่ `done && r === 1 && w > 1RM` → `{ lift, weightKg, from }`
+- `FinishReview.tsx` — block **NEW 1RM — อัปเดต Personal 1RM?** เหนือ SESSION DATE · ติ๊กไว้ให้ เอาออกได้ · `onConfirm(dateYmd, oneRMs)`
+- `LoggerPage.tsx` — หลัง `finishWorkout` สำเร็จ → `addOneRMEntries` (`source: 'test'`, `note: 'จากการซ้อม'`) · วันนี้ใช้เวลาปัจจุบัน / ย้อนหลังใช้ `isoFromYMD` (เที่ยงวัน)
+
+### ผลกระทบ (จัดการแล้ว)
+- **ไม่ต้อง migration**: `one_rm_records.source` มี check `('manual','test')` (`SUPABASE_SETUP.md:341`) → ใช้ `'test'`
+- session เก่าที่มี ×0 → จำนวนเซ็ตแสดงถูกทันที (derive จาก `exercises`) · `set_count` เก่าใน DB ไม่แก้
+- ปุ่ม Confirm เปิดเมื่อมีเซ็ตติ๊ก (attempted) ไม่ใช่ lifted → session ที่มีแต่ miss ยัง save ลง History ได้
+- entry 1RM วันนี้ stamp เวลาปัจจุบัน ไม่ใช่เที่ยงวัน — กันกรณีแก้ 1RM ที่ /one-rm ตอนบ่ายแล้ว entry ซ้อม (เที่ยง) ไม่ถูก promote
+- backdate → `addOneRMEntries` promote เฉพาะ entry ใหม่สุด → ไม่ทับ 1RM ปัจจุบัน
+- **1RM โปรแกรมแยกจาก Personal** (ผู้ใช้ยืนยัน): `ProgramSetupSheet` บังคับกรอก 3 ท่า > 0 → `resolveCalcRMs` ใช้ค่าโปรแกรมเสมอ · กรอกในโปรแกรมสูงกว่า Personal → โปรแกรมคิดจากค่านั้น, Personal ไม่เปลี่ยน, Finish เทียบกับ Personal เท่านั้น
+- ไม่เปลี่ยน: แถบความคืบหน้าตอนซ้อม (`workoutSetProgress`, header Logger) ยังนับเซ็ตติ๊ก = "ผ่านเซ็ตนี้แล้ว"
+
+### verify
+- `pnpm test` = **410 / 26 files** (+ `isLiftedSet`/`pickTopSet`/`liftedSetCount` ใน `sessionStats.test.ts` · `trainingOneRMCandidates` 4 เคสใน `oneRM.test.ts` · ×0 ไม่ได้ EXP ใน `exp.test.ts` · session มีแต่ miss ไม่ใช่ workout ใน `achievements.test.ts`) · `pnpm build` ผ่าน · ESLint ผ่าน
+- **ยังไม่ได้ click-through e2e** (ต้อง login) — ควรทดสอบ: Home SBD Total ขึ้น Bench 105 · การ์ด History ของ session เมื่อวานเซ็ตลด 1 + เห็น MISS · ซ้อม 105×1 + 107.5×0 → Finish เห็น "1 sets" + NEW 1RM (ถ้า 105 > Personal) → Confirm → /one-rm มีจุดใหม่ โน้ต "จากการซ้อม"
+
+### ไม่ทำรอบนี้
+- ช่วงสัปดาห์ของ SBD Total บน Home ยังเป็น **อาทิตย์→เสาร์** (History ใช้ จันทร์→อาทิตย์ ตั้งแต่รอบ 80) — กราฟ volume ในการ์ดเดียวกัน (`weeklyVolume`, `utils.ts`) ก็ อาทิตย์→เสาร์ ต้องเปลี่ยนพร้อมกัน ไม่งั้นการ์ดเดียวมี 2 สัปดาห์
+- ไม่เสนอ 1RM จาก e1RM ของเซ็ตหลาย rep (ผู้ใช้เลือก single จริงเท่านั้น)
+- ไม่เพิ่ม `OneRMSource = 'training'` (ต้องแก้ check constraint) — ใช้ `'test'` + note แทน
 
 ---
 
