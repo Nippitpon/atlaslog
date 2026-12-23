@@ -5,11 +5,11 @@ import {
   trainedDayRefs, trainedWeeks, weekKey, type AchievementData,
 } from './achievements.js'
 import { ymdOfISO } from './utils.js'
+import { liftedSetCount } from './sessionStats.js'
 
 interface Grant { pillar: ExpPillar; exp: number }
 
-const doneSets = (s: AchievementData['history'][number]): number =>
-  s.exercises ? s.exercises.reduce((a, e) => a + e.sets.filter(st => st.done).length, 0) : s.setCount
+const doneSets = (s: AchievementData['history'][number]): number => liftedSetCount(s)
 
 // (ก) Training EXP. Per-day grants share the daily cap; weekly and program
 // bonuses sit outside it (each has its own cap), since a day's cap exists to stop

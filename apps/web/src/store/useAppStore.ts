@@ -7,6 +7,7 @@ import { syncSession, syncBodyMetric, syncBodyMetricDelete, syncRun, syncRunDele
 import { latestOneRMs, LIFT_ORDER } from '../lib/oneRM.js'
 import { sessionCalories, latestWeightKg } from '../lib/calories.js'
 import { isoFromYMD, todayYMD } from '../lib/utils.js'
+import { isLiftedSet } from '../lib/sessionStats.js'
 
 interface OneRMs { squat: number; bench: number; deadlift: number }
 
@@ -153,7 +154,8 @@ export const useAppStore = create<AppStore>()(
         const duration = Math.max(1, Math.round((Date.now() - workout.startTime) / 60000))
         const volume = workout.exercises.reduce((s, e) =>
           s + e.sets.filter(x => x.done).reduce((ss, st) => ss + (st.w * st.r), 0), 0)
-        const setCount = workout.exercises.reduce((s, e) => s + e.sets.filter(x => x.done).length, 0)
+        // A ticked ×0 is a missed attempt: kept in the session, not counted as a set.
+        const setCount = workout.exercises.reduce((s, e) => s + e.sets.filter(isLiftedSet).length, 0)
         const calories = sessionCalories(
           { exercises: workout.exercises, duration },
           latestWeightKg(bodyMetrics),

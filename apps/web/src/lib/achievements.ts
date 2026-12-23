@@ -4,7 +4,7 @@ import type {
 } from '@atlaslog/shared'
 import { ACHIEVEMENT_SPECS, RULES, type AchievementSpec } from './achievementConfig.js'
 import { SBD_IDS } from './rpeTable.js'
-import { prDaysByLift } from './sessionStats.js'
+import { isLiftedSet, prDaysByLift } from './sessionStats.js'
 import { startOfTrainingWeek } from './programStatus.js'
 import { getExercise, ymdLocal, ymdOfISO } from './utils.js'
 
@@ -25,11 +25,11 @@ const DAY_MS = 86_400_000
 
 // ─── Shared derivations (used by both achievements and EXP) ──────────────────
 
-// Only real training counts: a session with at least one ticked set, a run with
+// Only real training counts: a session with at least one lifted set (a ×0 miss alone is not training), a run with
 // distance. Old sessions saved before `exercises` existed fall back to setCount.
 export function realSessions(history: Session[]): Session[] {
   return history.filter(s => s.exercises
-    ? s.exercises.some(e => e.sets.some(st => st.done))
+    ? s.exercises.some(e => e.sets.some(isLiftedSet))
     : s.setCount > 0)
 }
 export const realRuns = (runs: RunEntry[]): RunEntry[] => runs.filter(r => r.distanceKm > 0)
@@ -124,7 +124,7 @@ export function muscleGroupsByWeek(sessions: Session[]): Map<string, Set<string>
   const tracked = new Set<string>(RULES.muscleGroups)
   for (const s of sessions) {
     for (const ex of s.exercises ?? []) {
-      if (!ex.sets.some(st => st.done)) continue
+      if (!ex.sets.some(isLiftedSet)) continue
       const group = getExercise(ex.exerciseId).group
       if (!tracked.has(group)) continue
       const k = weekKey(s.date)
@@ -235,7 +235,7 @@ const MEASURES: Record<string, Measure> = {
     .filter(e => SBD_IDS[e.exerciseId])
     .reduce((b, e) => b + e.sets.filter(st => st.done).reduce((c, st) => c + Math.max(0, st.r), 0), 0), 0),
   'pl.self-aware': (_, x) => x.sessions.reduce((a, s) => a + (s.exercises ?? [])
-    .reduce((b, e) => b + e.sets.filter(st => st.done && st.rpe != null && st.rpe > 0).length, 0), 0),
+    .reduce((b, e) => b + e.sets.filter(st => isLiftedSet(st) && st.rpe != null && st.rpe > 0).length, 0), 0),
 
   'hyb.first-run': (_, x) => flag(x.runs.length > 0),
   'hyb.mileage': (_, x) => x.runs.reduce((a, r) => a + r.distanceKm, 0),

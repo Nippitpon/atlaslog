@@ -14,10 +14,23 @@ export interface ExerciseStats {
   bestE1RM: number | null
 }
 
+// `done` means attempted: a ticked ×0 set is a missed attempt the lifter wants on
+// record. Anything that reads "weight achieved" must use this instead.
+export const isLiftedSet = (s: Pick<WorkoutSet, 'done' | 'w' | 'r'>): boolean =>
+  s.done && s.w > 0 && s.r > 0
+
+// Sets shown/credited for a session. Derived from `exercises` so sessions saved
+// before misses were excluded read right too; very old rows only have setCount.
+export function liftedSetCount(session: Pick<Session, 'exercises' | 'setCount'>): number {
+  return session.exercises
+    ? session.exercises.reduce((a, e) => a + e.sets.filter(isLiftedSet).length, 0)
+    : session.setCount
+}
+
 // Heaviest set wins; equal weight is broken by reps, matching the TOP marker
 // SessionCard already draws.
-function pickTopSet(sets: WorkoutSet[]): WorkoutSet | null {
-  return sets.reduce<WorkoutSet | null>((best, s) => {
+export function pickTopSet(sets: WorkoutSet[]): WorkoutSet | null {
+  return sets.filter(isLiftedSet).reduce<WorkoutSet | null>((best, s) => {
     if (!best) return s
     if (s.w > best.w || (s.w === best.w && s.r > best.r)) return s
     return best

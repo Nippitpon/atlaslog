@@ -88,6 +88,11 @@ describe('what counts as training', () => {
     expect(get(data({ history: [session(at(2026, 1, 1))] }), 'fit.first-step').tier).toBe('special')
   })
 
+  it('a session of only missed attempts (×0) is not a workout', () => {
+    const misses = session(at(2026, 1, 1), [['bench', [set(107.5, 0)]]])
+    expect(get(data({ history: [misses] }), 'fit.first-step').tier).toBeNull()
+  })
+
   it('a zero-distance run is not a run', () => {
     expect(get(data({ runs: [run(at(2026, 1, 1), 0)] }), 'hyb.first-run').tier).toBeNull()
   })

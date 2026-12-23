@@ -4,7 +4,7 @@ import { useAppStore } from '../../store/useAppStore.js'
 import { useProgramStore } from '../../store/useProgramStore.js'
 import { STRUCTURED_PROGRAMS } from '../../lib/twelveWeekProgram.js'
 import { resolveDayRef } from '../../lib/programStatus.js'
-import { compareSession, prDaysByLift, LIFT_LABEL, type ExerciseDelta } from '../../lib/sessionStats.js'
+import { compareSession, liftedSetCount, prDaysByLift, LIFT_LABEL, type ExerciseDelta } from '../../lib/sessionStats.js'
 import { sessionCalories, latestWeightKg } from '../../lib/calories.js'
 import { formatDMY, formatDate, getExercise, todayYMD, ymdOfISO } from '../../lib/utils.js'
 import { DateField } from '../../components/DateField.js'
@@ -51,7 +51,9 @@ function ExerciseBlock({ delta }: { delta: ExerciseDelta }) {
             <span style={{ color: i === topIdx ? 'var(--text)' : 'var(--text-2)', fontWeight: i === topIdx ? 700 : 500 }}>{s.w}</span>
             <span style={{ fontSize: 9, marginLeft: 1 }}>kg</span>
             <span style={{ margin: '0 2px' }}>×</span>
-            <span style={{ color: i === topIdx ? 'var(--text)' : 'var(--text-2)' }}>{s.r}</span>
+            {s.r > 0
+              ? <span style={{ color: i === topIdx ? 'var(--text)' : 'var(--text-2)' }}>{s.r}</span>
+              : <span style={{ color: 'var(--danger)', fontWeight: 600 }}>MISS</span>}
             {s.rpe != null && <span style={{ fontSize: 9, marginLeft: 3 }}>@{s.rpe}</span>}
             {i === topIdx && (
               <span className="t-eyebrow" style={{ fontSize: 8, marginLeft: 5, color: 'var(--accent)' }}>TOP</span>
@@ -78,7 +80,7 @@ function ExerciseBlock({ delta }: { delta: ExerciseDelta }) {
             ))}
           </div>
           <div className="t-mono tnum" style={{ fontSize: 10, color: 'var(--muted)', marginTop: 7 }}>
-            ครั้งก่อน: {previous.topSet?.w}kg × {previous.topSet?.r}
+            ครั้งก่อน: {previous.topSet ? `${previous.topSet.w}kg × ${previous.topSet.r}` : 'MISS'}
             {' · '}{(previous.volumeKg / 1000).toFixed(1)}k kg
           </div>
         </div>
@@ -173,7 +175,7 @@ export function SessionDetailPage() {
             {[
               { v: String(session.duration), u: 'min' },
               { v: `${(session.volume / 1000).toFixed(1)}k`, u: 'kg' },
-              { v: String(session.setCount), u: 'sets' },
+              { v: String(liftedSetCount(session)), u: 'sets' },
               { v: calories > 0 ? String(calories) : '—', u: 'kcal' },
             ].map((x, i) => (
               <div key={i} style={{ textAlign: 'center' }}>

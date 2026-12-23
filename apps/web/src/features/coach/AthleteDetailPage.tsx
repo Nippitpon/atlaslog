@@ -13,6 +13,7 @@ import {
 import { programTagText } from '../../lib/programKind.js'
 import { STRUCTURED_PROGRAMS } from '../../lib/twelveWeekProgram.js'
 import { formatDate, formatNum2 } from '../../lib/utils.js'
+import { liftedSetCount } from '../../lib/sessionStats.js'
 import { fatMassKg } from '../../lib/bodyMetrics.js'
 import { calcEnergy, ACTIVITY } from '../../lib/energy.js'
 import { IconChevronLeft, IconPlus, IconCheck, IconX } from '../../components/icons/index.js'
@@ -355,7 +356,7 @@ export function AthleteDetailPage() {
                         {s.name}
                       </div>
                       <div className="t-mono" style={{ fontSize: 10, color: 'var(--muted)', marginTop: 2 }}>
-                        {formatDate(s.date)} · {s.setCount} SETS · {s.duration}m
+                        {formatDate(s.date)} · {liftedSetCount(s)} SETS · {s.duration}m
                       </div>
                     </div>
                     <div className="t-mono tnum" style={{ fontSize: 13, color: 'var(--accent)', flexShrink: 0 }}>

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Session, WorkoutExercise } from '@atlaslog/shared'
-import { compareSession, prDaysByLift, sessionExerciseStats } from './sessionStats.js'
+import { compareSession, isLiftedSet, liftedSetCount, prDaysByLift, sessionExerciseStats } from './sessionStats.js'
 import { getExercise } from './utils.js'
 
 // Local noon, so the ISO stamp lands on the intended calendar day in any timezone.
@@ -181,5 +181,32 @@ describe('prDaysByLift', () => {
       session('b', isoAt(2026, 9, 8), [ex('squat', [[160, 1]]), ex('bench', [[105, 1]])]),
     ])
     expect(prs.get('2026-09-08')).toHaveLength(2)
+  })
+})
+
+describe('missed attempts (×0)', () => {
+  it('isLiftedSet needs done, weight and reps', () => {
+    expect(isLiftedSet({ done: true, w: 107.5, r: 0 })).toBe(false)
+    expect(isLiftedSet({ done: false, w: 105, r: 1 })).toBe(false)
+    expect(isLiftedSet({ done: true, w: 105, r: 1 })).toBe(true)
+  })
+
+  it('a heavier ×0 set is never the top set', () => {
+    const rows = sessionExerciseStats(session('a', isoAt(2026, 12, 22), [
+      ex('bench', [[100, 3], [105, 1], [107.5, 0]]),
+    ]))
+    expect(rows[0]!.topSet).toMatchObject({ w: 105, r: 1 })
+    expect(rows[0]!.sets).toHaveLength(3)
+  })
+
+  it('liftedSetCount skips misses; old sessions without exercises use setCount', () => {
+    const s = session('a', isoAt(2026, 12, 22), [ex('bench', [[105, 1], [107.5, 0], [100, 3, false]])])
+    expect(liftedSetCount(s)).toBe(1)
+    expect(liftedSetCount({ exercises: undefined, setCount: 7 })).toBe(7)
+  })
+
+  it('only misses → no top set', () => {
+    const rows = sessionExerciseStats(session('a', isoAt(2026, 12, 22), [ex('bench', [[110, 0]])]))
+    expect(rows[0]!.topSet).toBeNull()
   })
 })

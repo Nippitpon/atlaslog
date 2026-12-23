@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react'
 import { useNavigate, Navigate } from 'react-router-dom'
 import { useAppStore } from '../../store/useAppStore.js'
 import { useProgramStore } from '../../store/useProgramStore.js'
-import { getExercise, muscleColor, exerciseGifUrl } from '../../lib/utils.js'
+import { getExercise, muscleColor, exerciseGifUrl, isoFromYMD, todayYMD } from '../../lib/utils.js'
 import { SwapSheet } from './SwapSheet.js'
 import { ExerciseGifSheet } from './ExerciseGifSheet.js'
 import { ReorderSheet } from './ReorderSheet.js'
@@ -15,7 +15,7 @@ import type { Workout, WorkoutSet } from '@atlaslog/shared'
 
 export function LoggerPage() {
   const navigate = useNavigate()
-  const { workout, updateWorkout, addExerciseToWorkout, finishWorkout, cancelWorkout, history } = useAppStore()
+  const { workout, updateWorkout, addExerciseToWorkout, finishWorkout, cancelWorkout, history, addOneRMEntries } = useAppStore()
   const [showSwap, setShowSwap] = useState(false)
   const [showReorder, setShowReorder] = useState(false)
   const [showGif, setShowGif] = useState(false)
@@ -367,7 +367,24 @@ export function LoggerPage() {
           workout={workout}
           now={reviewNow}
           onCancel={() => setReviewNow(null)}
-          onConfirm={dateYmd => { finishWorkout(dateYmd); navigate('/') }}
+          onConfirm={(dateYmd, oneRMs) => {
+            const session = finishWorkout(dateYmd)
+            // Only once the session is saved — a 1RM from training needs its session.
+            if (session && oneRMs.length) {
+              const stamp = Date.now()
+              // Today → now, so it outranks a 1RM edited earlier today (noon would not).
+              const date = dateYmd === todayYMD() ? new Date(stamp).toISOString() : isoFromYMD(dateYmd)
+              addOneRMEntries(oneRMs.map(c => ({
+                id: `rm${stamp}-${c.lift}`,
+                date,
+                lift: c.lift,
+                weightKg: c.weightKg,
+                source: 'test',
+                note: 'จากการซ้อม',
+              })))
+            }
+            navigate('/')
+          }}
         />
       )}
 

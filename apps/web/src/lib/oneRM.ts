@@ -211,3 +211,27 @@ export function latestOneRMs(entries: OneRMEntry[], fallback: ProgramOneRMs): Pr
   }
   return out
 }
+
+export interface OneRMCandidate {
+  lift: OneRMLift
+  weightKg: number
+  from: number
+}
+
+// Heaviest completed single per S/B/D that beats the current 1RM — offered at
+// Finish. Singles only: a multi-rep set is an estimate, and ×0 is a miss.
+export function trainingOneRMCandidates(
+  exercises: { exerciseId: string; sets: Pick<WorkoutSet, 'done' | 'w' | 'r'>[] }[],
+  current: ProgramOneRMs,
+): OneRMCandidate[] {
+  const best: Partial<Record<OneRMLift, number>> = {}
+  for (const ex of exercises) {
+    const lift = SBD_IDS[ex.exerciseId]
+    if (!lift) continue
+    for (const s of ex.sets) {
+      if (!s.done || s.r !== 1 || !(s.w > current[lift])) continue
+      if (best[lift] == null || s.w > best[lift]!) best[lift] = s.w
+    }
+  }
+  return LIFT_ORDER.filter(l => best[l] != null).map(l => ({ lift: l, weightKg: best[l]!, from: current[l] }))
+}

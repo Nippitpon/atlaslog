@@ -47,6 +47,13 @@ describe('training EXP', () => {
     expect(trainingExp(data({ history: [session(at(2026, 1, 1), 200)] })).pillars.volume).toBe(EXP.sessionCap)
   })
 
+  it('a missed attempt (×0) earns no per-set EXP', () => {
+    const s = session(at(2026, 1, 1), 2)
+    s.exercises![0]!.sets.push({ w: 110, r: 0, done: true })
+    expect(trainingExp(data({ history: [s] })).pillars.volume)
+      .toBe(Math.min(EXP.sessionCap, EXP.sessionBase + 2 * EXP.sessionPerSet))
+  })
+
   it('run = base + per km, capped', () => {
     expect(trainingExp(data({ runs: [run(at(2026, 1, 1), 2)] })).pillars.volume).toBe(EXP.runBase + 2 * EXP.runPerKm)
     expect(trainingExp(data({ runs: [run(at(2026, 1, 1), 100)] })).pillars.volume).toBe(EXP.runCap)

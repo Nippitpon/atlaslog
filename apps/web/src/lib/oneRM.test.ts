@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { OneRMEntry } from '@atlaslog/shared'
-import { buildTotalSeries, firstOneRMs, latestOneRMs } from './oneRM.js'
+import { buildTotalSeries, firstOneRMs, latestOneRMs, trainingOneRMCandidates } from './oneRM.js'
 
 const e = (lift: OneRMEntry['lift'], date: string, weightKg: number): OneRMEntry =>
   ({ id: `${lift}-${date}`, lift, date, weightKg })
@@ -49,5 +49,39 @@ describe('buildTotalSeries', () => {
     expect(series.map(p => [p.value, p.delta, p.note, p.entryIds.length])).toEqual([
       [520, 0, undefined, 3], [535, 15, 'meet day', 2],
     ])
+  })
+})
+
+describe('trainingOneRMCandidates', () => {
+  const rms = { squat: 180, bench: 100, deadlift: 220 }
+  const ex = (exerciseId: string, sets: [number, number, boolean?][]) =>
+    ({ exerciseId, sets: sets.map(([w, r, done = true]) => ({ w, r, done })) })
+
+  it('a completed single above the 1RM is offered', () => {
+    expect(trainingOneRMCandidates([ex('bench', [[105, 1]])], rms))
+      .toEqual([{ lift: 'bench', weightKg: 105, from: 100 }])
+  })
+
+  it('ignores misses, multi-rep sets, unticked, equal weight and non-SBD lifts', () => {
+    expect(trainingOneRMCandidates([
+      ex('bench', [[107.5, 0], [102.5, 2], [110, 1, false], [100, 1]]),
+      ex('db-0025', [[200, 1]]),
+    ], rms)).toEqual([])
+  })
+
+  it('takes the heaviest single per lift, across rows, in S/B/D order', () => {
+    expect(trainingOneRMCandidates([
+      ex('deadlift', [[225, 1]]),
+      ex('bench', [[102.5, 1]]),
+      ex('bench', [[105, 1], [107.5, 0]]),
+    ], rms)).toEqual([
+      { lift: 'bench', weightKg: 105, from: 100 },
+      { lift: 'deadlift', weightKg: 225, from: 220 },
+    ])
+  })
+
+  it('with no 1RM set yet, any single is offered', () => {
+    expect(trainingOneRMCandidates([ex('squat', [[140, 1]])], { squat: 0, bench: 0, deadlift: 0 }))
+      .toEqual([{ lift: 'squat', weightKg: 140, from: 0 }])
   })
 })

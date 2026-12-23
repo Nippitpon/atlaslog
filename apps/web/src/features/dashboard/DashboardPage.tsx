@@ -16,6 +16,7 @@ import { pickHomeProgram, pickActiveWeek, sortDaysByWeekday, nextOpenDay, dayRef
 import { IconDumbbell, IconSearch, IconCheck, IconBell, IconRun, IconUsers, IconX, IconPlay, IconTrendingUp } from '../../components/icons/index.js'
 import { OneRMSparkline } from '../../components/charts/OneRMSparkline.js'
 import { buildLiftSeries } from '../../lib/oneRM.js'
+import { isLiftedSet } from '../../lib/sessionStats.js'
 import { useAchievements } from '../../hooks/useAchievements.js'
 import { LevelPill } from '../achievements/LevelPill.js'
 
@@ -119,7 +120,7 @@ export function DashboardPage() {
     sessionsThisWeek.forEach(s => {
       s.exercises?.forEach(ex => {
         if (!ex.isMain) return
-        const maxW = Math.max(0, ...ex.sets.filter(st => st.done).map(st => st.w))
+        const maxW = Math.max(0, ...ex.sets.filter(isLiftedSet).map(st => st.w))
         if (ex.exerciseId === 'squat') bestSquat = Math.max(bestSquat, maxW)
         if (ex.exerciseId === 'bench') bestBench = Math.max(bestBench, maxW)
         if (ex.exerciseId === 'deadlift') bestDeadlift = Math.max(bestDeadlift, maxW)

@@ -1,5 +1,6 @@
 import type { Session } from '@atlaslog/shared'
 import { getExercise } from '../../lib/utils.js'
+import { liftedSetCount } from '../../lib/sessionStats.js'
 
 export function SessionCard({ h, onOpen }: { h: Session; onOpen?: () => void }) {
   const doneSets = (h.exercises ?? []).flatMap(e =>
@@ -41,7 +42,7 @@ export function SessionCard({ h, onOpen }: { h: Session; onOpen?: () => void }) 
           <div className="t-mono" style={{ fontSize: 11, color: 'var(--muted)', display: 'flex', gap: 10 }}>
             <span>{h.duration}m</span>
             <span>·</span>
-            <span>{h.setCount} sets</span>
+            <span>{liftedSetCount(h)} sets</span>
             <span>·</span>
             <span className="tnum">{(h.volume / 1000).toFixed(1)}k kg</span>
           </div>
@@ -58,9 +59,12 @@ export function SessionCard({ h, onOpen }: { h: Session; onOpen?: () => void }) 
           {exerciseOrder.map(exId => {
             const meta = getExercise(exId)
             const sets = byExercise[exId]
-            const topIdx = sets.reduce((bi, s, i) =>
-              s.w > sets[bi].w || (s.w === sets[bi].w && s.r > sets[bi].r) ? i : bi
-            , 0)
+            // A ×0 set is a missed attempt — listed, never TOP.
+            const topIdx = sets.reduce((bi, s, i) => {
+              if (!(s.r > 0) || !(s.w > 0)) return bi
+              if (bi === -1) return i
+              return s.w > sets[bi].w || (s.w === sets[bi].w && s.r > sets[bi].r) ? i : bi
+            }, -1)
             return (
               <div key={exId} style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
                 <div style={{
@@ -75,7 +79,9 @@ export function SessionCard({ h, onOpen }: { h: Session; onOpen?: () => void }) 
                       <span style={{ color: i === topIdx ? 'var(--text)' : 'var(--text-2)', fontWeight: i === topIdx ? 700 : 500 }}>{s.w}</span>
                       <span style={{ fontSize: 9, marginLeft: 1 }}>kg</span>
                       <span style={{ color: 'var(--muted)', margin: '0 2px' }}>×</span>
-                      <span style={{ color: i === topIdx ? 'var(--text)' : 'var(--text-2)' }}>{s.r}</span>
+                      {s.r > 0
+                        ? <span style={{ color: i === topIdx ? 'var(--text)' : 'var(--text-2)' }}>{s.r}</span>
+                        : <span style={{ color: 'var(--danger)', fontWeight: 600 }}>MISS</span>}
                       {i === topIdx && (
                         <span className="t-eyebrow" style={{ fontSize: 8, marginLeft: 5, color: 'var(--accent)' }}>
                           TOP
