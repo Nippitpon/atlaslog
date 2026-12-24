@@ -13,9 +13,7 @@ import { latestWeightKg, weeklyCalories } from '../../lib/calories.js'
 import { CalorieRing } from './CalorieRing.js'
 import { useStartWorkout } from '../../hooks/useStartWorkout.js'
 import { pickHomeProgram, pickActiveWeek, sortDaysByWeekday, nextOpenDay, dayRef as buildDayRef } from '../../lib/programStatus.js'
-import { IconDumbbell, IconSearch, IconCheck, IconBell, IconRun, IconUsers, IconX, IconPlay, IconTrendingUp } from '../../components/icons/index.js'
-import { OneRMSparkline } from '../../components/charts/OneRMSparkline.js'
-import { buildLiftSeries } from '../../lib/oneRM.js'
+import { IconDumbbell, IconSearch, IconCheck, IconBell, IconRun, IconUsers, IconX, IconPlay } from '../../components/icons/index.js'
 import { isLiftedSet } from '../../lib/sessionStats.js'
 import { useAchievements } from '../../hooks/useAchievements.js'
 import { LevelPill } from '../achievements/LevelPill.js'
@@ -62,7 +60,7 @@ const PHASE_COLOR: Record<string, string> = {
 
 export function DashboardPage() {
   const navigate = useNavigate()
-  const { history, personalOneRMs, bodyMetrics, runs, oneRMHistory } = useAppStore()
+  const { history, personalOneRMs, bodyMetrics, runs } = useAppStore()
   const startWorkout = useStartWorkout()
   const { configs, getDayStatus, getDayLayout, customPrograms, progress, programMeta, setProgramPaused } = useProgramStore()
   const { notifications, refreshNotifications } = useAuthStore()
@@ -129,11 +127,6 @@ export function DashboardPage() {
 
     return { bestSquat, bestBench, bestDeadlift, total: bestSquat + bestBench + bestDeadlift }
   }, [history])
-
-  const liftSeries = useMemo(() => buildLiftSeries(history, oneRMHistory), [history, oneRMHistory])
-  // A line needs 2+ points on the SAME lift — counting across lifts would show an
-  // empty card for someone who logged one squat and one bench on the same day.
-  const hasOneRMTrend = liftSeries.some(s => s.manual.length >= 2)
 
   // What Home shows (see pickHomeProgram): paused programs are set aside first, then
   // the running one by date, else a countdown to the nearest upcoming one. Only when
@@ -466,30 +459,6 @@ export function DashboardPage() {
             </div>
           </div>
 
-          {/* 1RM progression — all-time, sits with the retrospective stats card above.
-              Renders nothing until there are 2+ logged tests. */}
-          {hasOneRMTrend && (
-            <div style={{ padding: '0 20px', marginBottom: 16 }}>
-              <button
-                onClick={() => navigate('/one-rm')}
-                style={{ all: 'unset', cursor: 'pointer', display: 'block', width: '100%', boxSizing: 'border-box' }}
-              >
-                <div className="card card-tight" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <div style={{
-                    width: 28, height: 28, borderRadius: 8, flexShrink: 0,
-                    background: 'var(--surface-2)', border: '1px solid var(--border)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    color: 'var(--accent)',
-                  }}><IconTrendingUp size={16} /></div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div className="t-eyebrow" style={{ fontSize: 9, marginBottom: 4 }}>1RM PROGRESSION</div>
-                    <OneRMSparkline series={liftSeries} />
-                  </div>
-                  <span className="t-mono" style={{ fontSize: 11, color: 'var(--accent)', flexShrink: 0 }}>VIEW →</span>
-                </div>
-              </button>
-            </div>
-          )}
         </div>
 
         <div>
