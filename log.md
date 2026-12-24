@@ -1,8 +1,30 @@
 # Atlaslog — Development Log
 
-> อัปเดตล่าสุด: 2026-12-24 (รอบ 94 — ✅ SHIPPED: เอาการ์ด 1RM PROGRESSION ออกจาก Home · รอบ 93 — ✅ SHIPPED: เซ็ต ×0 = MISS ไม่นับ + เสนออัปเดต 1RM ตอน Finish · รอบ 92 — ✅ SHIPPED: แก้ Edit Program ไม่ขึ้นในวันที่มี layout · รอบ 91 — ✅ SHIPPED: Add Exercise เลือกสัปดาห์ได้เอง W1…Wn · รอบ 90 — ✅ SHIPPED: Home เน้น Today session + ปุ่ม LV เล็ก · รอบ 88 — ✅ SHIPPED: Coach เห็น Level/Tier/Achievements ของนักกีฬา · รอบ 89 — ✅ SHIPPED: ปิด 🔴 sync data-loss 4 ตัว · รอบ 85 — ✅ SHIPPED: Program tag + programCompletions · รอบ 86–87 — ✅ SHIPPED: Achievements engine + UI · รอบ 84 — ✅ SHIPPED: History Calendar สรุปรายสัปดาห์ + Top set total · รอบ 83 — ✅ SHIPPED: หน้า 1RM SBD Total + Baseline + Total Log/โน้ต · รอบ 82 — ✅ SHIPPED: Body Composition ใช้ SMM / Body Fat Mass (kg) · รอบ 81 — ✅ SHIPPED: Home ข้ามโปรแกรมที่ Pause · รอบ 80 — ✅ SHIPPED: เพิ่มวันอาทิตย์ (Sun) · รอบ 79 — ✅ SHIPPED: หน้าแก้ไขโปรแกรมแบบรายสัปดาห์ · รอบ 78 — ✅ SHIPPED: แก้ Phase ถูกเขียนทับตอน Edit โปรแกรม · รอบ 77 — ✅ SHIPPED: Import Excel บันทึกเป็น Draft · รอบ 76 — ✅ SHIPPED: Responsive · รอบ 75 — PLANNED: Gamification EXP/Level/Tier)
+> อัปเดตล่าสุด: 2026-12-24 (รอบ 95 — ✅ SHIPPED: สัปดาห์บน Home เริ่มวันจันทร์ · รอบ 94 — ✅ SHIPPED: เอาการ์ด 1RM PROGRESSION ออกจาก Home · รอบ 93 — ✅ SHIPPED: เซ็ต ×0 = MISS ไม่นับ + เสนออัปเดต 1RM ตอน Finish · รอบ 92 — ✅ SHIPPED: แก้ Edit Program ไม่ขึ้นในวันที่มี layout · รอบ 91 — ✅ SHIPPED: Add Exercise เลือกสัปดาห์ได้เอง W1…Wn · รอบ 90 — ✅ SHIPPED: Home เน้น Today session + ปุ่ม LV เล็ก · รอบ 88 — ✅ SHIPPED: Coach เห็น Level/Tier/Achievements ของนักกีฬา · รอบ 89 — ✅ SHIPPED: ปิด 🔴 sync data-loss 4 ตัว · รอบ 85 — ✅ SHIPPED: Program tag + programCompletions · รอบ 86–87 — ✅ SHIPPED: Achievements engine + UI · รอบ 84 — ✅ SHIPPED: History Calendar สรุปรายสัปดาห์ + Top set total · รอบ 83 — ✅ SHIPPED: หน้า 1RM SBD Total + Baseline + Total Log/โน้ต · รอบ 82 — ✅ SHIPPED: Body Composition ใช้ SMM / Body Fat Mass (kg) · รอบ 81 — ✅ SHIPPED: Home ข้ามโปรแกรมที่ Pause · รอบ 80 — ✅ SHIPPED: เพิ่มวันอาทิตย์ (Sun) · รอบ 79 — ✅ SHIPPED: หน้าแก้ไขโปรแกรมแบบรายสัปดาห์ · รอบ 78 — ✅ SHIPPED: แก้ Phase ถูกเขียนทับตอน Edit โปรแกรม · รอบ 77 — ✅ SHIPPED: Import Excel บันทึกเป็น Draft · รอบ 76 — ✅ SHIPPED: Responsive · รอบ 75 — PLANNED: Gamification EXP/Level/Tier)
 >
 > 📘 คู่มือ Coaching: `docs/coaching-guide.md`
+
+---
+
+## 2026-12-24 — รอบ 95 (✅ SHIPPED, deploy main `4906435`): สัปดาห์บนหน้า Home เริ่มวันจันทร์
+
+ปิดข้อ 🟢 ในตาราง `📌 งานค้าง` — สถิติสัปดาห์บน Home นับ **อาทิตย์→เสาร์** มาตลอด ขณะที่โปรแกรม + ปฏิทิน History นับ **จันทร์→อาทิตย์** ตั้งแต่รอบ 80
+→ ซ้อมวันอาทิตย์ไปตกสัปดาห์ถัดไปบน Home · SBD TOTAL (WEEK) ไม่ตรงกับ TOP SET TOTAL ใน History (ค้างจาก "ไม่ทำรอบนี้" ของรอบ 93)
+
+### ทำอะไร
+- `lib/utils.ts` — `startOfWeek(d = new Date())` = จันทร์ 00:00 local (สูตร `(getDay() + 6) % 7` เดียวกับ `monthWeeks` ใน `historyCalendar.ts`)
+- ใช้ร่วม 3 จุดบน Home: **SBD TOTAL (WEEK)** (`DashboardPage.tsx` `sbdTotal`) · กราฟ volume/run รายวัน (`weeklyVolume`) · วงแหวนแคลอรี่ (`weeklyCalories` ใน `lib/calories.ts`)
+- ป้ายแกนกราฟเปลี่ยนเป็น `M T W T F S S` เอง (label มาจาก `d.getDay()` ของแต่ละวัน ไม่ได้ hardcode ลำดับ)
+- `historyCalendar.ts` — ลบ comment "weeklyVolume/weeklyCalories are Sunday-first — the app is split on this" (ไม่จริงแล้ว)
+
+### ผลกระทบ (จัดการแล้ว)
+- ไม่แตะ `DAY_SHORT[getDay()]` ใน `DashboardPage` (`todayReminder` / `restInfo`) — นั่นคือ map เลขวัน → ชื่อวัน ไม่ใช่จุดเริ่มสัปดาห์
+- ไม่มีข้อมูลเก็บไว้ → ไม่ต้อง migration · ผลเห็นทันที: session วันอาทิตย์ย้ายไปนับรวมสัปดาห์ก่อน (ตามโปรแกรม)
+
+### verify
+- `pnpm test` = **411 / 26 files** (+1: `weeklyVolume.test.ts` ล็อก `MTWTFSS` + อาทิตย์เป็นวันสุดท้าย/วันนี้ · เทสต์เดิมเลื่อน index ตามสัปดาห์ใหม่ + เช็ค run วันอาทิตย์ก่อนหน้า/จันทร์ถัดไปไม่ถูกนับ)
+- `pnpm build` ผ่าน · ESLint ผ่าน
+- ยังไม่ได้เปิดดูหน้า Home จริง — ควรเช็ค: แกนกราฟ M→S · วันนี้ไฮไลต์ถูกช่อง · SBD TOTAL (WEEK) เท่ากับ TOP SET TOTAL ของสัปดาห์นี้ใน History
 
 ---
 
@@ -2824,6 +2846,8 @@ commit `7fcaabe` (fix)
 >
 > 📍 **2026-12-07 (รอบ 89): ปิด 🔴 sync data-loss แล้ว** — เหลือเปิด **4 ข้อ** (🟡 accessory periodization · 🟡 persist version/migrate · 🟡 totalWeeks · ⚠️ coach edge function)
 >
+> 📍 **2026-12-24 (รอบ 95): ปิด 🟢 สัปดาห์ Home เริ่มอาทิตย์แล้ว** — เหลือ 🟢 2 ข้อ (nav HOME ไฮไลต์ · header log.md ยาว)
+>
 > 📍 **2026-12-07 (หลังรอบ 90): เพิ่ม 3 ข้อ 🟢 เรื่องเล็กที่เจอระหว่างทำรอบ 88–90** (nav HOME ไฮไลต์ · สัปดาห์ Home เริ่มอาทิตย์ · header log.md ค้าง) — เก็บไว้ก่อน ยังไม่ลงมือ
 
 | ระดับ | ข้อ | ผลกระทบถ้าไม่ทำ |
@@ -2836,7 +2860,7 @@ commit `7fcaabe` (fix)
 | 🟡 | `totalWeeks` = **จำนวนสัปดาห์ที่มีข้อมูล ไม่ใช่เลขสัปดาห์สูงสุด** — `excelImport.ts:324` | ไฟล์ที่เลขสัปดาห์เป็น 1, 2, 5 ได้ `totalWeeks: 3` แต่ `weeks.at(-1).weekNumber === 5` และช่วงที่ขาดผ่านเงียบ ๆ ไม่เตือน → อะไรที่วน `1..totalWeeks` หรืออ่านว่า "สัปดาห์สุดท้าย" เพี้ยน · พบรอบ 47 · เทสต์ `gappy week numbers` ใน `excelImport.test.ts` บันทึกพฤติกรรมปัจจุบันไว้แล้ว · แก้ = กระทบ consumer ของ `totalWeeks` ทุกจุด ควรเป็นรอบแยก · 📍 **รอบ 53: `isProgramComplete()` เลิกพึ่ง `totalWeeks` แล้ว** (นับจาก `program.weeks.length`) — consumer ที่อันตรายที่สุดปลอดแล้ว แต่ตัวฟิลด์ยังเพี้ยน **ข้อนี้ยังเปิด** |
 | ⚠️ | coach edge function เปิดให้ harvest อีเมล — `supabase/functions/coach/index.ts:59` | **ยืนยันว่าเปิดอยู่จริงบน prod**: `:59` `data.users.find(u => u.id.toLowerCase().startsWith(value))` match ด้วย prefix ของ UUID + grep `profiles`/`role` **ไม่เจอในไฟล์เลย** = ไม่เช็ค role จริง + คืน `athleteEmail` เสมอที่ `:91` (active) และ `:107` (pending) → authed คนไหนก็ไล่ prefix ดึงอีเมลได้ · **ตัดสินใจแล้วว่ายังไม่แตะ** (ต้อง deploy edge function แยก) |
 | 🟢 | ไอคอน **HOME** ใน nav ยังไฮไลต์ตอนอยู่หน้า coach | UI เล็ก ๆ ทำให้ดูเหมือนยังอยู่หน้า Home · พบรอบ 88 · ยังไม่ได้หาตำแหน่งในโค้ด |
-| 🟢 | สถิติสัปดาห์บน Home เริ่มนับ**วันอาทิตย์** แต่โปรแกรมเริ่มสัปดาห์**วันจันทร์** (รอบ 80) — `DashboardPage.tsx:112` `weekStart = today − getDay()` | ตัวเลขสัปดาห์บน Home ไม่ตรงกับสัปดาห์ของโปรแกรม (ซ้อมวันอาทิตย์ถูกนับเข้าสัปดาห์ถัดไป) · พบรอบ 90 |
+| ~~🟢~~ | ~~สถิติสัปดาห์บน Home เริ่มนับวันอาทิตย์~~ | ✅ **ปิดแล้วรอบ 95** (2026-12-24, `4906435`) — `startOfWeek()` ใน `utils.ts` ใช้ร่วม SBD TOTAL / `weeklyVolume` / `weeklyCalories` |
 | 🟢 | บรรทัด `> อัปเดตล่าสุด:` หัวไฟล์ยาวเกิน + ยังมี "รอบ 75 — PLANNED" ค้างอยู่ทั้งที่ทำจริงในรอบ 85–88 แล้ว | เอกสารอ่านสับสน · ควรตัดให้เหลือแค่ 2–3 รอบล่าสุด |
 
 ---
