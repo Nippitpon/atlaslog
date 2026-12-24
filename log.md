@@ -1,6 +1,6 @@
 # Atlaslog — Development Log
 
-> อัปเดตล่าสุด: 2026-12-24 (รอบ 95 — ✅ SHIPPED: สัปดาห์บน Home เริ่มวันจันทร์ · รอบ 94 — ✅ SHIPPED: เอาการ์ด 1RM PROGRESSION ออกจาก Home · รอบ 93 — ✅ SHIPPED: เซ็ต ×0 = MISS ไม่นับ + เสนออัปเดต 1RM ตอน Finish · รอบ 92 — ✅ SHIPPED: แก้ Edit Program ไม่ขึ้นในวันที่มี layout · รอบ 91 — ✅ SHIPPED: Add Exercise เลือกสัปดาห์ได้เอง W1…Wn · รอบ 90 — ✅ SHIPPED: Home เน้น Today session + ปุ่ม LV เล็ก · รอบ 88 — ✅ SHIPPED: Coach เห็น Level/Tier/Achievements ของนักกีฬา · รอบ 89 — ✅ SHIPPED: ปิด 🔴 sync data-loss 4 ตัว · รอบ 85 — ✅ SHIPPED: Program tag + programCompletions · รอบ 86–87 — ✅ SHIPPED: Achievements engine + UI · รอบ 84 — ✅ SHIPPED: History Calendar สรุปรายสัปดาห์ + Top set total · รอบ 83 — ✅ SHIPPED: หน้า 1RM SBD Total + Baseline + Total Log/โน้ต · รอบ 82 — ✅ SHIPPED: Body Composition ใช้ SMM / Body Fat Mass (kg) · รอบ 81 — ✅ SHIPPED: Home ข้ามโปรแกรมที่ Pause · รอบ 80 — ✅ SHIPPED: เพิ่มวันอาทิตย์ (Sun) · รอบ 79 — ✅ SHIPPED: หน้าแก้ไขโปรแกรมแบบรายสัปดาห์ · รอบ 78 — ✅ SHIPPED: แก้ Phase ถูกเขียนทับตอน Edit โปรแกรม · รอบ 77 — ✅ SHIPPED: Import Excel บันทึกเป็น Draft · รอบ 76 — ✅ SHIPPED: Responsive · รอบ 75 — PLANNED: Gamification EXP/Level/Tier)
+> อัปเดตล่าสุด: 2026-12-24 (รอบ 95 — ✅ SHIPPED: สัปดาห์บน Home เริ่มวันจันทร์)
 >
 > 📘 คู่มือ Coaching: `docs/coaching-guide.md`
 
@@ -532,7 +532,9 @@ Breakpoints: **<768** มือถือเหมือนเดิม · **768�
 
 ---
 
-## 2026-10-28 — รอบ 75 (PLANNED, ยังไม่ลงมือ): Gamification — EXP / Level / Tier
+## 2026-10-28 — รอบ 75 (✅ ทำจริงในรอบ 85–88 — ดูหัวข้อ "รอบ 85–88" ด้านบน): Gamification — EXP / Level / Tier
+
+> แผนเดิมด้านล่างเก็บไว้อ้างอิง · ของที่ ship จริง + ที่ต่างจากแผนอยู่ในรอบ 85–88
 
 > **อัปเดต 2026-12-04:** ตัดสินใจครบทุกข้อใน §10 แล้ว — เกณฑ์ใช้ค่าตั้งต้นไปก่อน · Plate Club/Total เกณฑ์เดียวไม่แยกเพศ · Coach เห็น Level + Tier + achievements ของนักกีฬา (ต้องเช็ค RLS ของ `program_completions`) · ไม่เคยชั่งน้ำหนัก → Relative Strength / Strong & Fast แสดงล็อก + บอกวิธีปลด · **พร้อมลงมือ**
 >
@@ -2846,7 +2848,7 @@ commit `7fcaabe` (fix)
 >
 > 📍 **2026-12-07 (รอบ 89): ปิด 🔴 sync data-loss แล้ว** — เหลือเปิด **4 ข้อ** (🟡 accessory periodization · 🟡 persist version/migrate · 🟡 totalWeeks · ⚠️ coach edge function)
 >
-> 📍 **2026-12-24 (รอบ 95): ปิด 🟢 สัปดาห์ Home เริ่มอาทิตย์แล้ว** — เหลือ 🟢 2 ข้อ (nav HOME ไฮไลต์ · header log.md ยาว)
+> 📍 **2026-12-24: ปิด 🟢 2 ข้อ** — สัปดาห์ Home เริ่มอาทิตย์ (รอบ 95) · header log.md ยาว (docs) — เหลือ 🟢 1 ข้อ (nav HOME ไฮไลต์หน้า coach)
 >
 > 📍 **2026-12-07 (หลังรอบ 90): เพิ่ม 3 ข้อ 🟢 เรื่องเล็กที่เจอระหว่างทำรอบ 88–90** (nav HOME ไฮไลต์ · สัปดาห์ Home เริ่มอาทิตย์ · header log.md ค้าง) — เก็บไว้ก่อน ยังไม่ลงมือ
 
@@ -2861,7 +2863,7 @@ commit `7fcaabe` (fix)
 | ⚠️ | coach edge function เปิดให้ harvest อีเมล — `supabase/functions/coach/index.ts:59` | **ยืนยันว่าเปิดอยู่จริงบน prod**: `:59` `data.users.find(u => u.id.toLowerCase().startsWith(value))` match ด้วย prefix ของ UUID + grep `profiles`/`role` **ไม่เจอในไฟล์เลย** = ไม่เช็ค role จริง + คืน `athleteEmail` เสมอที่ `:91` (active) และ `:107` (pending) → authed คนไหนก็ไล่ prefix ดึงอีเมลได้ · **ตัดสินใจแล้วว่ายังไม่แตะ** (ต้อง deploy edge function แยก) |
 | 🟢 | ไอคอน **HOME** ใน nav ยังไฮไลต์ตอนอยู่หน้า coach | UI เล็ก ๆ ทำให้ดูเหมือนยังอยู่หน้า Home · พบรอบ 88 · ยังไม่ได้หาตำแหน่งในโค้ด |
 | ~~🟢~~ | ~~สถิติสัปดาห์บน Home เริ่มนับวันอาทิตย์~~ | ✅ **ปิดแล้วรอบ 95** (2026-12-24, `4906435`) — `startOfWeek()` ใน `utils.ts` ใช้ร่วม SBD TOTAL / `weeklyVolume` / `weeklyCalories` |
-| 🟢 | บรรทัด `> อัปเดตล่าสุด:` หัวไฟล์ยาวเกิน + ยังมี "รอบ 75 — PLANNED" ค้างอยู่ทั้งที่ทำจริงในรอบ 85–88 แล้ว | เอกสารอ่านสับสน · ควรตัดให้เหลือแค่ 2–3 รอบล่าสุด |
+| ~~🟢~~ | ~~บรรทัด `> อัปเดตล่าสุด:` หัวไฟล์ยาวเกิน + "รอบ 75 — PLANNED" ค้าง~~ | ✅ **ปิดแล้ว 2026-12-24** — ตัดเหลือรอบล่าสุดรอบเดียว · หัวข้อรอบ 75 ชี้ไปรอบ 85–88 · **จากนี้ `/log-round` แทนที่บรรทัดนี้ ไม่ต่อหน้า** |
 
 ---
 
