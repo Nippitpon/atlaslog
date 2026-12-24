@@ -1,8 +1,26 @@
 # Atlaslog — Development Log
 
-> อัปเดตล่าสุด: 2026-12-23 (รอบ 93 — ✅ SHIPPED: เซ็ต ×0 = MISS ไม่นับ + เสนออัปเดต 1RM ตอน Finish · รอบ 92 — ✅ SHIPPED: แก้ Edit Program ไม่ขึ้นในวันที่มี layout · รอบ 91 — ✅ SHIPPED: Add Exercise เลือกสัปดาห์ได้เอง W1…Wn · รอบ 90 — ✅ SHIPPED: Home เน้น Today session + ปุ่ม LV เล็ก · รอบ 88 — ✅ SHIPPED: Coach เห็น Level/Tier/Achievements ของนักกีฬา · รอบ 89 — ✅ SHIPPED: ปิด 🔴 sync data-loss 4 ตัว · รอบ 85 — ✅ SHIPPED: Program tag + programCompletions · รอบ 86–87 — ✅ SHIPPED: Achievements engine + UI · รอบ 84 — ✅ SHIPPED: History Calendar สรุปรายสัปดาห์ + Top set total · รอบ 83 — ✅ SHIPPED: หน้า 1RM SBD Total + Baseline + Total Log/โน้ต · รอบ 82 — ✅ SHIPPED: Body Composition ใช้ SMM / Body Fat Mass (kg) · รอบ 81 — ✅ SHIPPED: Home ข้ามโปรแกรมที่ Pause · รอบ 80 — ✅ SHIPPED: เพิ่มวันอาทิตย์ (Sun) · รอบ 79 — ✅ SHIPPED: หน้าแก้ไขโปรแกรมแบบรายสัปดาห์ · รอบ 78 — ✅ SHIPPED: แก้ Phase ถูกเขียนทับตอน Edit โปรแกรม · รอบ 77 — ✅ SHIPPED: Import Excel บันทึกเป็น Draft · รอบ 76 — ✅ SHIPPED: Responsive · รอบ 75 — PLANNED: Gamification EXP/Level/Tier)
+> อัปเดตล่าสุด: 2026-12-24 (รอบ 94 — ✅ SHIPPED: เอาการ์ด 1RM PROGRESSION ออกจาก Home · รอบ 93 — ✅ SHIPPED: เซ็ต ×0 = MISS ไม่นับ + เสนออัปเดต 1RM ตอน Finish · รอบ 92 — ✅ SHIPPED: แก้ Edit Program ไม่ขึ้นในวันที่มี layout · รอบ 91 — ✅ SHIPPED: Add Exercise เลือกสัปดาห์ได้เอง W1…Wn · รอบ 90 — ✅ SHIPPED: Home เน้น Today session + ปุ่ม LV เล็ก · รอบ 88 — ✅ SHIPPED: Coach เห็น Level/Tier/Achievements ของนักกีฬา · รอบ 89 — ✅ SHIPPED: ปิด 🔴 sync data-loss 4 ตัว · รอบ 85 — ✅ SHIPPED: Program tag + programCompletions · รอบ 86–87 — ✅ SHIPPED: Achievements engine + UI · รอบ 84 — ✅ SHIPPED: History Calendar สรุปรายสัปดาห์ + Top set total · รอบ 83 — ✅ SHIPPED: หน้า 1RM SBD Total + Baseline + Total Log/โน้ต · รอบ 82 — ✅ SHIPPED: Body Composition ใช้ SMM / Body Fat Mass (kg) · รอบ 81 — ✅ SHIPPED: Home ข้ามโปรแกรมที่ Pause · รอบ 80 — ✅ SHIPPED: เพิ่มวันอาทิตย์ (Sun) · รอบ 79 — ✅ SHIPPED: หน้าแก้ไขโปรแกรมแบบรายสัปดาห์ · รอบ 78 — ✅ SHIPPED: แก้ Phase ถูกเขียนทับตอน Edit โปรแกรม · รอบ 77 — ✅ SHIPPED: Import Excel บันทึกเป็น Draft · รอบ 76 — ✅ SHIPPED: Responsive · รอบ 75 — PLANNED: Gamification EXP/Level/Tier)
 >
 > 📘 คู่มือ Coaching: `docs/coaching-guide.md`
+
+---
+
+## 2026-12-24 — รอบ 94 (✅ SHIPPED, deploy main `1bdf90a`): เอาการ์ด 1RM PROGRESSION ออกจากหน้า Home
+
+ผู้ใช้ถามว่าทำไมการ์ด 1RM PROGRESSION ไปโผล่ที่หน้า Home → การ์ดนี้มีมาตั้งแต่รอบ 39 แต่ซ่อนไว้จนกว่าท่าใดท่าหนึ่งจะมี 1RM ที่บันทึกพร้อมวันที่ ≥ 2 ครั้ง
+(`liftSeries.some(s => s.manual.length >= 2)`) · รอบ 93 ทำให้ Finish เพิ่ม entry `'จากการซ้อม'` ลง `oneRMHistory` → ข้อมูลถึงเกณฑ์ การ์ดจึงขึ้นมา · ผู้ใช้สั่ง **เอาออกจาก Home เลย**
+
+### ทำอะไร
+- `DashboardPage.tsx` — ลบการ์ด sparkline + `liftSeries` / `hasOneRMTrend` · ลบ import `OneRMSparkline` / `buildLiftSeries` / `IconTrendingUp` · เลิกดึง `oneRMHistory` จาก `useAppStore`
+- กราฟ 1RM ยังเข้าได้ทางเดิม: Profile → การ์ด **Personal 1RM** → `/one-rm`
+
+### verify
+- `pnpm build` ผ่าน · ESLint ผ่าน
+- ยังไม่ได้เปิดแอปดูหน้า Home จริง (เปลี่ยนแค่ลบการ์ด)
+
+### ไม่ทำรอบนี้
+- **ไม่ลบ `components/charts/OneRMSparkline.tsx`** — ตอนนี้ไม่มีที่ไหนเรียกใช้แล้ว แต่เก็บไว้เผื่อหน้าโค้ช (`components/charts/*` ออกแบบให้ใช้ซ้ำได้ตั้งแต่รอบ 39) · ถ้าลบภายหลัง → แก้รายการไฟล์ใน `CLAUDE.md` ด้วย (ยังเขียนว่า "Compact 1RM line (Dashboard)")
 
 ---
 
