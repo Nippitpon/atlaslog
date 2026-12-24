@@ -1,4 +1,5 @@
 import type { Session, RunEntry, BodyMetricEntry } from '@atlaslog/shared'
+import { startOfWeek } from './utils.js'
 
 // MET (metabolic equivalent) constants per activity intensity.
 export const MET = {
@@ -43,7 +44,7 @@ export interface DayCalories {
   isToday: boolean
 }
 
-// Per-day calories for the current week (Sunday-based), mirroring weeklyVolume.
+// Per-day calories for the current week (Monday-based), mirroring weeklyVolume.
 // Sums stored/derived session calories plus running calories on each day.
 export function weeklyCalories(
   history: Session[],
@@ -53,8 +54,7 @@ export function weeklyCalories(
   const today = new Date()
   today.setHours(0, 0, 0, 0)
 
-  const weekStart = new Date(today)
-  weekStart.setDate(weekStart.getDate() - today.getDay())
+  const weekStart = startOfWeek(today)
 
   const days: DayCalories[] = []
   for (let i = 0; i < 7; i++) {

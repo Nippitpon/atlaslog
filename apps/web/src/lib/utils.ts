@@ -1,15 +1,21 @@
 import type { Session, RunEntry } from '@atlaslog/shared'
 import { EXERCISES, CUSTOM_EXERCISES, DB_EXERCISES } from './data.js'
 
+// Monday 00:00 local of the week containing `d` — weeks run Mon → Sun, like programs (round 80).
+export function startOfWeek(d: Date = new Date()): Date {
+  const monday = new Date(d)
+  monday.setHours(0, 0, 0, 0)
+  monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7)
+  return monday
+}
+
 // Lift volume (kg × reps) and run distance per day of the current week. Kept as
 // two numbers, never summed: kg and km have no common unit.
 export function weeklyVolume(history: Session[], runs: RunEntry[] = []) {
   const today = new Date()
   today.setHours(0, 0, 0, 0)
 
-  // Start of the current calendar week = Sunday (getDay(): 0=Sun..6=Sat)
-  const weekStart = new Date(today)
-  weekStart.setDate(weekStart.getDate() - today.getDay())
+  const weekStart = startOfWeek(today)
 
   const days = []
   for (let i = 0; i < 7; i++) {

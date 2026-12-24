@@ -8,7 +8,7 @@ import { respondCoachRequest } from '../../lib/coachApi.js'
 import { STRUCTURED_PROGRAMS, buildDayProgram } from '../../lib/twelveWeekProgram.js'
 import { structuredWeight, resolveCalcRMs } from '../../lib/rpeTable.js'
 import { resolveDayExercises } from '../../lib/dayLayout.js'
-import { weeklyVolume, getDayOfWeek, runTarget, formatNum2, formatDMY } from '../../lib/utils.js'
+import { weeklyVolume, startOfWeek, getDayOfWeek, runTarget, formatNum2, formatDMY } from '../../lib/utils.js'
 import { latestWeightKg, weeklyCalories } from '../../lib/calories.js'
 import { CalorieRing } from './CalorieRing.js'
 import { useStartWorkout } from '../../hooks/useStartWorkout.js'
@@ -103,12 +103,9 @@ export function DashboardPage() {
   const weekKg = week.reduce((s, d) => s + d.volume, 0)
   const weekKm = week.reduce((s, d) => s + d.runKm, 0)
 
-  // SBD Total: best Squat + Bench + Deadlift from main sets this calendar week (Sun–Sat)
+  // SBD Total: best Squat + Bench + Deadlift from main sets this calendar week (Mon–Sun)
   const sbdTotal = useMemo(() => {
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    const weekStart = new Date(today)
-    weekStart.setDate(weekStart.getDate() - today.getDay())
+    const weekStart = startOfWeek()
     const weekEnd = new Date(weekStart)
     weekEnd.setDate(weekEnd.getDate() + 7)
 

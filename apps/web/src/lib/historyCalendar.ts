@@ -123,9 +123,7 @@ export function dotFor(
 }
 
 // `month` is 0-based, like Date.getMonth(). Cells are Monday-first to match the
-// program week (StructuredDay.dayOfWeek is Mon–Sat, so Sunday is the rest slot at
-// the end); note weeklyVolume/weeklyCalories are Sunday-first — the app is split
-// on this and the calendar deliberately follows the programs. Trailing blanks are
+// program week (Mon → Sun, round 80), like Home's weeklyVolume/weeklyCalories. Trailing blanks are
 // only padded out to a whole week, so a 5-week month gets no empty 6th row.
 export function monthGrid(year: number, month: number): (string | null)[] {
   const lead = (new Date(year, month, 1).getDay() + 6) % 7
